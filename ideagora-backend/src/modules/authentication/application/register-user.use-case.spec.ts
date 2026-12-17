@@ -3,7 +3,6 @@ import { ConflictException, BadRequestException } from '@nestjs/common';
 import type {
   AuthenticationRepository,
   RegistrationOptions,
-  VerificationEmailSender,
 } from '../domain/authentication-repository.js';
 import { RegisterUserUseCase } from './register-user.use-case.js';
 
@@ -16,20 +15,17 @@ const options: RegistrationOptions = {
 
 describe('RegisterUserUseCase', () => {
   let repository: AuthenticationRepository;
-  let emailSender: VerificationEmailSender;
   let useCase: RegisterUserUseCase;
   let getRegistrationOptions: ReturnType<typeof vi.fn>;
   let emailExists: ReturnType<typeof vi.fn>;
   let facultyAndCareerBelongToUniversity: ReturnType<typeof vi.fn>;
   let createPendingUser: ReturnType<typeof vi.fn>;
-  let sendVerificationEmail: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     getRegistrationOptions = vi.fn().mockResolvedValue(options);
     emailExists = vi.fn().mockResolvedValue(false);
     facultyAndCareerBelongToUniversity = vi.fn().mockResolvedValue(true);
     createPendingUser = vi.fn().mockResolvedValue(undefined);
-    sendVerificationEmail = vi.fn().mockResolvedValue(undefined);
     repository = {
       findLoginAccount: vi.fn(),
       clearExpiredLoginLock: vi.fn(),
@@ -49,14 +45,12 @@ describe('RegisterUserUseCase', () => {
       findVerificationToken: vi.fn(),
       consumeAndActivateVerificationToken: vi.fn(),
     };
-    emailSender = { sendVerificationEmail };
     useCase = new RegisterUserUseCase(
       repository,
       {
         hash: vi.fn().mockResolvedValue('bcrypt-hash'),
         compare: vi.fn(),
       },
-      emailSender,
     );
   });
 
@@ -73,7 +67,6 @@ describe('RegisterUserUseCase', () => {
 
     expect(createPendingUser).toHaveBeenCalledOnce();
     const savedData = createPendingUser.mock.calls[0][0];
-    const sentEmail = sendVerificationEmail.mock.calls[0][0];
     expect(savedData).toMatchObject({
       firstName: 'Ada',
       lastName: 'Lovelace',
@@ -90,10 +83,11 @@ describe('RegisterUserUseCase', () => {
     );
     expect(savedData).not.toHaveProperty('role');
     expect(savedData.verificationTokenHash).toBe(
-      createHash('sha256').update(sentEmail.token).digest('hex'),
+      createHash('sha256').update(savedData.verificationToken).digest('hex'),
     );
-    expect(savedData.verificationTokenHash).not.toBe(sentEmail.token);
-    expect(sendVerificationEmail).toHaveBeenCalledOnce();
+    expect(savedData.verificationTokenHash).not.toBe(
+      savedData.verificationToken,
+    );
   });
 
   it('rejects a previously registered email without creating a user', async () => {
@@ -112,7 +106,6 @@ describe('RegisterUserUseCase', () => {
     ).rejects.toBeInstanceOf(ConflictException);
 
     expect(createPendingUser).not.toHaveBeenCalled();
-    expect(sendVerificationEmail).not.toHaveBeenCalled();
   });
 
   it('rejects email domains without an active university', async () => {

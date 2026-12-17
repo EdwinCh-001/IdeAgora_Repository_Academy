@@ -27,8 +27,8 @@ Backend de IdeAgora construido con NestJS, Prisma y PostgreSQL.
 
 ## Registro y autenticación
 
-Configura las variables de `.env.example` en el entorno local. El registro
-requiere SMTP para enviar el enlace de verificación; la contraseña se almacena
+Configura las variables de `.env.example` en el entorno local. El enlace de
+verificación se envía en segundo plano mediante SMTP; la contraseña se almacena
 con bcrypt y los tokens de verificación se guardan como hashes.
 Con Resend en modo de prueba solo se pueden enviar correos al destinatario
 autorizado de la cuenta. Para entregar a otros destinatarios, verifica un
@@ -122,9 +122,9 @@ se muestran, pero no se pueden activar ni suspender desde este flujo.
 Las transiciones, sus motivos y la identidad del administrador se registran en
 `audit_logs`. Al suspender, se revocan todos los refresh tokens de la cuenta.
 Las suspensiones temporales vencidas se levantan al consultar usuarios o cuando
-la cuenta intenta iniciar sesión. El correo se envía después de guardar el
-cambio; si SMTP falla, la respuesta indica que el cambio persistió y que solo
-falló la notificación.
+la cuenta intenta iniciar sesión. La notificación se encola en la misma
+transacción que guarda el cambio; una respuesta exitosa confirma que quedó
+encolada, no que ya llegó a la bandeja.
 
 ## Hoja de vida profesional (HU-006)
 
@@ -156,9 +156,47 @@ Antes de registrar usuarios, deben existir en la base de datos una universidad
 activa, su dominio institucional y sus facultades/carreras activas. Los intereses
 se obtienen de `interest_catalog`.
 
+## Proyectos y colaboración
+
+Al crear o actualizar un proyecto, la interfaz no solicita facultad ni carrera:
+el backend las toma del perfil académico vigente de la cuenta autenticada cuando
+el cliente no envía esos identificadores. El servidor valida que la carrera y
+facultad correspondan a la universidad y sede del usuario.
+
+Al aceptar una invitación como colaborador, el proyecto aparece en `GET /projects`
+y en su espacio de colaboración. Al aceptar como director, queda asignado a esa
+cuenta y también aparece en su lista de proyectos. Solo el responsable puede
+editar o cambiar el estado; el director asignado puede revisar cuando el
+responsable envía el proyecto a `IN_REVIEW` (y ya existe un archivo vigente).
+
 El frontend puede configurarse con `VITE_API_URL` (por defecto
 `http://localhost:3000`). `FRONTEND_URL` debe apuntar al origen del frontend para
 que el enlace del correo regrese a la pantalla de verificación.
+
+## Sprint 4: analítica, perfil, moderación y seguridad
+
+- `GET /administration/analytics`: devuelve indicadores agregados sin datos
+  personales. El administrador global consulta el ámbito completo; el local
+  queda limitado a su universidad y, si aplica, a su sede.
+- `GET /users/me`, `PATCH /users/me` y `GET /users/me/interests`: perfil,
+  intereses y avatar JPG/PNG de hasta 5 MB. Correo, rol e institución no son
+  editables desde este recurso.
+- `POST /auth/forgot-password` y `POST /auth/reset-password`: recuperación con
+  respuesta genérica, token de un solo uso con vencimiento a los 30 minutos y
+  revocación de sesiones anteriores.
+- `GET /notifications`, `PATCH /notifications/:id/read` y
+  `PATCH /notifications/read-all`: notificaciones privadas del usuario.
+- `POST /public/projects/:projectId/reports`: denuncia autenticada de un
+  proyecto publicado. `GET /administration/reports` y
+  `PATCH /administration/reports/:reportId` permiten moderar dentro del ámbito
+  institucional o revisar denuncias escaladas.
+
+Las migraciones se mantienen en `prisma/migrations`. En una base nueva se
+aplican con `npm run db:deploy`; en desarrollo local, `npm run db:push` sincroniza
+el esquema actual sin aceptar pérdida de datos. Para nuevas modificaciones de
+esquema, crea y revisa una migración antes de desplegarla. La migración
+`20261207000100_project_interaction_counters` agrega los contadores de
+visualizaciones y descargas de forma idempotente para instalaciones anteriores.
 
 ## Setup
 
@@ -174,6 +212,54 @@ localmente con:
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+```
+
+### Correo transaccional en segundo plano
+
+Los correos de registro, recuperación, invitación y estado de cuenta se guardan
+cifrados en el outbox de PostgreSQL dentro de la misma transacción que emite el
+token o cambia la cuenta. El relay los envía en segundo plano con SMTP pool y
+reintentos; por eso una respuesta exitosa confirma que el correo quedó encolado,
+no que ya llegó a la bandeja. Los envíos aceptados por SMTP registran su duración
+sin registrar destinatarios ni tokens. Los mensajes con fallos permanentes o
+que agoten sus reintentos quedan en `nest_outbox.dead_letters`.
+
+Genera `EMAIL_OUTBOX_ENCRYPTION_KEY` una vez con el comando del `.env.example`.
+Debe ser una clave hexadecimal de 64 caracteres; conserva la misma clave en
+todos los despliegues y mientras haya mensajes pendientes o en dead-letter. No
+la publiques ni la rotes hasta vaciar/reprocesar esos mensajes.
+
+En desarrollo, el esquema del outbox se crea al iniciar la aplicación. En
+producción, aplica ambas migraciones antes de desplegar:
+
+```bash
+npm run db:deploy
+npm run db:outbox:deploy
+```
+
+### Recuperar la contraseña local de PostgreSQL
+
+Si olvidaste la contraseña del usuario `postgres`, ejecuta el script auxiliar
+como administrador. El script activa temporalmente `trust` solo para `postgres`
+desde localhost, cambia la contraseña, restaura `pg_hba.conf` y actualiza
+`DATABASE_URL` en `.env`:
+
+```powershell
+.\scripts\reset-postgres-password.cmd
+```
+
+También puedes ejecutarlo desde una consola de PowerShell abierta como
+administrador:
+
+```powershell
+.\scripts\reset-postgres-password.ps1 -UpdateEnv
+```
+
+Después del reset:
+
+```powershell
+npm run db:push
+npm run seed:test
 ```
 
 ### Primer administrador global
@@ -212,6 +298,49 @@ El inicio de sesión permite cinco intentos fallidos antes de bloquear la cuenta
 durante 15 minutos. El JWT de acceso dura 15 minutos; el refresh token dura siete
 días, se rota en cada renovación y se almacena como hash. Los accesos y cierres
 de sesión de administradores se registran en `audit_logs`.
+
+### Datos de prueba para catálogo y proyectos
+
+Con una base de desarrollo disponible, aplica el esquema y carga el seed
+idempotente. El seed crea un entorno de prueba identificado por el dominio
+`ideagora.test` y correos `@ideagora.test`; no debe ejecutarse con
+`NODE_ENV=production`.
+
+```bash
+npm run db:push
+npm run seed:test
+```
+
+La contraseña de todas las cuentas de prueba es `Demo1234!`.
+
+| Rol | Correo |
+|---|---|
+| Administrador global | `admin.global@ideagora.test` |
+| Administrador local | `admin.local@ideagora.test` |
+| Estudiante dueño | `estudiante.demo@ideagora.test` |
+| Estudiante colaborador | `colaborador.demo@ideagora.test` |
+| Estudiante lector | `lector.demo@ideagora.test` |
+| Director | `director.demo@ideagora.test` |
+
+El seed crea proyectos publicados, un borrador, un proyecto en revisión, uno con
+cambios solicitados, uno aprobado y uno oculto, además de archivos PDF de
+prueba, invitaciones, retroalimentación, revisiones, likes y favoritos. Para
+probar el catálogo sin frontend:
+
+```bash
+curl "http://localhost:3000/public/projects?q=datos&page=1&pageSize=10"
+```
+
+Para probar likes/favoritos, inicia sesión y usa el `accessToken` devuelto:
+
+```bash
+curl -X POST http://localhost:3000/projects/<PROJECT_ID>/like \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -X POST http://localhost:3000/projects/<PROJECT_ID>/favorite \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl http://localhost:3000/projects/me/favorites \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
 
 ## Project setup
 

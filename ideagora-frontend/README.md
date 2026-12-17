@@ -14,15 +14,15 @@ selección académica corresponde a esa sede.
 El formulario de inicio de sesión acepta correo y contraseña. El access token se
 mantiene en memoria y el refresh token se transporta en una cookie `HttpOnly`.
 El frontend renueva la sesión al abrir la aplicación y ofrece cierre de sesión.
-Estudiante y director ingresan a `/home`; los administradores se redirigen a sus
+Estudiante y director ingresan a `/explorar`; los administradores se redirigen a sus
 rutas administrativas. La portada pública está en `/` e incluye navegación a
 registro, inicio de sesión, información, servicios y exploración. La ruta
-`/projects` no exige sesión, pero su catálogo espera la implementación del
-módulo de proyectos.
+`/projects` y `/explorar` exponen el catálogo público; las acciones de
+interacción y descarga requieren iniciar sesión.
 
 ## Inicio y diseño visual
 
-La portada y el inicio para estudiantes/directores comparten la identidad
+La portada y el catálogo para estudiantes/directores comparten la identidad
 visual definida en `.agents/SKILLS/SKILL-Desgin.md`, con tipografía Nunito.
 La interfaz ofrece apariencia clara, oscura o sincronizada con el sistema y
 recuerda la preferencia en el navegador. Los efectos de aurora y flowlines son
@@ -61,9 +61,19 @@ Los documentos PDF opcionales se adjuntan al enviar; el administrador local
 puede revisar el perfil desde su panel. Los cambios devuelven el perfil al
 estado pendiente de validación.
 
+## Funciones del Sprint 4
+
+El perfil editable está disponible en `/perfil`. La recuperación usa
+`/recuperar-contrasena` y `/restablecer-contrasena?token=...`. Los paneles
+administrativos incluyen `/admin/dashboard` y `/admin/reports`; el detalle de
+proyecto permite enviar denuncias y el espacio colaborativo lista versiones
+anteriores de los archivos.
+
 ```bash
 npm install
 npm run dev
+npm run test
+npm run lint
 ```
 
 Los formularios usan React Hook Form y Zod; la interfaz se adapta a pantallas de

@@ -7,9 +7,7 @@ import {
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import {
-  ADMIN_INVITATION_EMAIL_SENDER,
   UNIVERSITY_REPOSITORY,
-  type AdminInvitationEmailSender,
   type LocalAdminInvitationDraft,
   type UniversityActor,
   type UniversityRepository,
@@ -24,7 +22,7 @@ import {
 
 export type InviteLocalAdministratorInput = Omit<
   LocalAdminInvitationDraft,
-  'passwordHash' | 'tokenHash' | 'tokenExpiresAt'
+  'passwordHash' | 'tokenHash' | 'token' | 'tokenExpiresAt'
 >;
 
 @Injectable()
@@ -36,8 +34,6 @@ export class InviteLocalAdministratorsUseCase {
     private readonly authenticationRepository: AuthenticationRepository,
     @Inject(PASSWORD_HASHER)
     private readonly passwordHasher: PasswordHasher,
-    @Inject(ADMIN_INVITATION_EMAIL_SENDER)
-    private readonly emailSender: AdminInvitationEmailSender,
   ) {}
 
   async execute(
@@ -76,7 +72,6 @@ export class InviteLocalAdministratorsUseCase {
       .filter((entry) => entry.campusId === null)
       .map((entry) => entry.domain.toLowerCase());
     const administrators: LocalAdminInvitationDraft[] = [];
-    const invitationTokens: string[] = [];
 
     for (const [index, input] of inputs.entries()) {
       const email = normalizedEmails[index];
@@ -128,7 +123,6 @@ export class InviteLocalAdministratorsUseCase {
       }
 
       const rawToken = randomBytes(32).toString('hex');
-      invitationTokens.push(rawToken);
       administrators.push({
         ...input,
         firstName: input.firstName.trim(),
@@ -142,6 +136,7 @@ export class InviteLocalAdministratorsUseCase {
           randomBytes(32).toString('base64url'),
         ),
         tokenHash: createHash('sha256').update(rawToken).digest('hex'),
+        token: rawToken,
         tokenExpiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
       });
     }
@@ -151,17 +146,9 @@ export class InviteLocalAdministratorsUseCase {
       administrators,
       actor,
     );
-    for (const [index, administrator] of created.entries()) {
-      await this.emailSender.sendAdminInvitationEmail({
-        email: administrator.email,
-        firstName: administrator.firstName,
-        universityName: university.name,
-        token: invitationTokens[index],
-      });
-    }
 
     return {
-      message: `Se enviaron ${created.length} invitaciones de administrador local.`,
+      message: `Se encolaron ${created.length} invitaciones de administrador local.`,
     };
   }
 }

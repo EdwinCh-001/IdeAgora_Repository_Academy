@@ -41,6 +41,7 @@ export interface LocalAdminInvitationDraft {
   avatarUrl: string;
   passwordHash: string;
   tokenHash: string;
+  token: string;
   tokenExpiresAt: Date;
 }
 
@@ -116,20 +117,9 @@ export interface UniversityRepository {
     administratorId: string,
     tokenHash: string,
     tokenExpiresAt: Date,
+    token: string,
     actor: UniversityActor,
   ): Promise<boolean>;
 }
 
 export const UNIVERSITY_REPOSITORY = Symbol('UNIVERSITY_REPOSITORY');
-export const ADMIN_INVITATION_EMAIL_SENDER = Symbol(
-  'ADMIN_INVITATION_EMAIL_SENDER',
-);
-
-export interface AdminInvitationEmailSender {
-  sendAdminInvitationEmail(input: {
-    email: string;
-    firstName: string;
-    universityName: string;
-    token: string;
-  }): Promise<void>;
-}

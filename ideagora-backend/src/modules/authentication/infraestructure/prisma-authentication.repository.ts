@@ -7,11 +7,14 @@ import {
 } from '../../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { expireTimedUserSuspension } from '../../../common/users/expire-timed-user-suspension.js';
+import { EmailOutboxService } from '../../email/email-outbox.service.js';
 import type {
   AuthenticatedUser,
   AuthenticationRepository,
   CreatePendingUser,
   LoginAccount,
+  PasswordResetTokenRecord,
+  PasswordResetUser,
   RegistrationOptions,
   RefreshSession,
   VerificationTokenRecord,
@@ -21,7 +24,10 @@ import type {
 export class PrismaAuthenticationRepository
   implements AuthenticationRepository
 {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly emailOutbox: EmailOutboxService,
+  ) {}
 
   async findLoginAccount(email: string): Promise<LoginAccount | null> {
     const user = await this.prisma.users.findUnique({
@@ -499,7 +505,14 @@ export class PrismaAuthenticationRepository
           expires_at: data.verificationExpiresAt,
         },
       });
+      await this.emailOutbox.enqueue(transaction, {
+        kind: 'verification',
+        email: data.email,
+        firstName: data.firstName,
+        token: data.verificationToken,
+      }, user.id);
     });
+    this.emailOutbox.notify();
   }
 
   async findPendingUser(email: string) {
@@ -510,15 +523,18 @@ export class PrismaAuthenticationRepository
     return user ? { id: user.id, firstName: user.first_name } : null;
   }
 
-  async issueVerificationToken(
-    userId: string,
-    tokenHash: string,
-    expiresAt: Date,
-  ): Promise<void> {
+  async issueVerificationToken(input: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+    email: string;
+    firstName: string;
+    token: string;
+  }): Promise<void> {
     await this.prisma.$transaction(async (transaction) => {
       await transaction.verification_tokens.updateMany({
         where: {
-          user_id: userId,
+          user_id: input.userId,
           type: token_type.EMAIL_VERIFICATION,
           used_at: null,
         },
@@ -526,13 +542,20 @@ export class PrismaAuthenticationRepository
       });
       await transaction.verification_tokens.create({
         data: {
-          user_id: userId,
+          user_id: input.userId,
           type: token_type.EMAIL_VERIFICATION,
-          token_hash: tokenHash,
-          expires_at: expiresAt,
+          token_hash: input.tokenHash,
+          expires_at: input.expiresAt,
         },
       });
+      await this.emailOutbox.enqueue(transaction, {
+        kind: 'verification',
+        email: input.email,
+        firstName: input.firstName,
+        token: input.token,
+      }, input.userId);
     });
+    this.emailOutbox.notify();
   }
 
   async findVerificationToken(
@@ -585,6 +608,134 @@ export class PrismaAuthenticationRepository
         data: {
           status: user_status.ACTIVE,
           email_verified_at: verifiedAt,
+        },
+      });
+      return true;
+    });
+  }
+
+  async findActiveUserForPasswordReset(
+    email: string,
+  ): Promise<PasswordResetUser | null> {
+    const user = await this.prisma.users.findFirst({
+      where: { email, status: user_status.ACTIVE },
+      select: { id: true, email: true, first_name: true },
+    });
+    return user
+      ? { id: user.id, email: user.email, firstName: user.first_name }
+      : null;
+  }
+
+  async issuePasswordResetToken(input: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+    email: string;
+    firstName: string;
+    token: string;
+  }): Promise<void> {
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.verification_tokens.updateMany({
+        where: {
+          user_id: input.userId,
+          type: token_type.PASSWORD_RESET,
+          used_at: null,
+        },
+        data: { used_at: new Date() },
+      });
+      await transaction.verification_tokens.create({
+        data: {
+          user_id: input.userId,
+          type: token_type.PASSWORD_RESET,
+          token_hash: input.tokenHash,
+          expires_at: input.expiresAt,
+        },
+      });
+      await this.emailOutbox.enqueue(transaction, {
+        kind: 'password-reset',
+        email: input.email,
+        firstName: input.firstName,
+        token: input.token,
+      }, input.userId);
+    });
+    this.emailOutbox.notify();
+  }
+
+  async findPasswordResetToken(
+    hash: string,
+  ): Promise<PasswordResetTokenRecord | null> {
+    const token = await this.prisma.verification_tokens.findUnique({
+      where: { token_hash: hash },
+      select: {
+        id: true,
+        user_id: true,
+        expires_at: true,
+        used_at: true,
+        type: true,
+        users: {
+          select: { email: true, first_name: true, status: true },
+        },
+      },
+    });
+    if (!token || token.type !== token_type.PASSWORD_RESET) {
+      return null;
+    }
+
+    return {
+      id: token.id,
+      userId: token.user_id,
+      email: token.users.email,
+      firstName: token.users.first_name,
+      expiresAt: token.expires_at,
+      usedAt: token.used_at,
+      userStatus: token.users.status,
+    };
+  }
+
+  async consumePasswordResetToken(input: {
+    tokenId: string;
+    userId: string;
+    passwordHash: string;
+    now: Date;
+  }): Promise<boolean> {
+    return this.prisma.$transaction(async (transaction) => {
+      const consumed = await transaction.verification_tokens.updateMany({
+        where: {
+          id: input.tokenId,
+          type: token_type.PASSWORD_RESET,
+          used_at: null,
+          expires_at: { gt: input.now },
+        },
+        data: { used_at: input.now },
+      });
+      if (consumed.count !== 1) {
+        return false;
+      }
+
+      const updated = await transaction.users.updateMany({
+        where: { id: input.userId, status: user_status.ACTIVE },
+        data: {
+          password_hash: input.passwordHash,
+          failed_login_attempts: 0,
+          locked_until: null,
+          updated_at: input.now,
+        },
+      });
+      if (updated.count !== 1) {
+        return false;
+      }
+
+      await transaction.refresh_tokens.updateMany({
+        where: { user_id: input.userId, revoked_at: null },
+        data: { revoked_at: input.now },
+      });
+      await transaction.audit_logs.create({
+        data: {
+          actor_id: input.userId,
+          action: 'AUTH_PASSWORD_RESET',
+          entity_type: 'AUTH_SESSION',
+          entity_id: input.userId,
+          metadata: { self_service: true },
         },
       });
       return true;

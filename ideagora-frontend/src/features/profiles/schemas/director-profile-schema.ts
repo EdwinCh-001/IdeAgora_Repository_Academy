@@ -7,9 +7,6 @@ export const directorProfileSchema = z
       .trim()
       .min(10, 'Escribe al menos 10 caracteres.')
       .max(3000, 'El resumen no puede superar 3000 caracteres.'),
-    specializationsText: z.string(),
-    academicDegreesText: z.string(),
-    workExperienceText: z.string(),
     externalLinksText: z.string(),
   })
   .superRefine(({ externalLinksText }, context) => {

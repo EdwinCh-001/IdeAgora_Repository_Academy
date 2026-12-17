@@ -5,9 +5,7 @@ import {
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import {
-  ADMIN_INVITATION_EMAIL_SENDER,
   UNIVERSITY_REPOSITORY,
-  type AdminInvitationEmailSender,
   type UniversityActor,
   type UniversityRepository,
 } from '../domain/university-repository.js';
@@ -17,8 +15,6 @@ export class ResendAdminInvitationUseCase {
   constructor(
     @Inject(UNIVERSITY_REPOSITORY)
     private readonly universityRepository: UniversityRepository,
-    @Inject(ADMIN_INVITATION_EMAIL_SENDER)
-    private readonly emailSender: AdminInvitationEmailSender,
   ) {}
 
   async execute(
@@ -44,6 +40,7 @@ export class ResendAdminInvitationUseCase {
       administratorId,
       createHash('sha256').update(token).digest('hex'),
       new Date(Date.now() + 72 * 60 * 60 * 1000),
+      token,
       actor,
     );
     if (!replaced) {
@@ -52,12 +49,6 @@ export class ResendAdminInvitationUseCase {
       );
     }
 
-    await this.emailSender.sendAdminInvitationEmail({
-      email: administrator.email,
-      firstName: administrator.firstName,
-      universityName: university.name,
-      token,
-    });
-    return { message: 'Se envió un nuevo enlace de asignación.' };
+    return { message: 'Se encoló un nuevo enlace de asignación.' };
   }
 }

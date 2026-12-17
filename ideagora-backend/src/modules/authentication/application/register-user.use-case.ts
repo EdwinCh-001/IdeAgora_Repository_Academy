@@ -8,10 +8,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import {
   AUTHENTICATION_REPOSITORY,
   PASSWORD_HASHER,
-  VERIFICATION_EMAIL_SENDER,
   type AuthenticationRepository,
   type PasswordHasher,
-  type VerificationEmailSender,
 } from '../domain/authentication-repository.js';
 
 export interface RegisterUserInput {
@@ -31,8 +29,6 @@ export class RegisterUserUseCase {
     private readonly authenticationRepository: AuthenticationRepository,
     @Inject(PASSWORD_HASHER)
     private readonly passwordHasher: PasswordHasher,
-    @Inject(VERIFICATION_EMAIL_SENDER)
-    private readonly verificationEmailSender: VerificationEmailSender,
   ) {}
 
   async execute(input: RegisterUserInput): Promise<{ message: string }> {
@@ -101,13 +97,8 @@ export class RegisterUserUseCase {
       careerId: input.careerId,
       interestIds,
       verificationTokenHash,
+      verificationToken,
       verificationExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    });
-
-    await this.verificationEmailSender.sendVerificationEmail({
-      email,
-      firstName: input.firstName.trim(),
-      token: verificationToken,
     });
 
     return {

@@ -1,6 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form'
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  LoaderCircle,
+  MailCheck,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react'
 import { authApi } from '../api/auth-api'
 import {
   registerSchema,
@@ -9,9 +19,8 @@ import {
 } from '../schemas/register-schema'
 import type { RegistrationOptions } from '../types/auth-types'
 import { getApiErrorMessage } from '../../../shared/api/api-client'
-import { AuthBrandPanel } from '../components/auth-brand-panel'
+import { AuthLayout } from '../components/auth-layout'
 import { NotificationModal } from '../../../shared/ui/notification-modal'
-import { ArrowLeft } from 'lucide-react'
 import { PasswordField } from '../components/password-field'
 import { PasswordStrengthIndicator } from '../components/password-strength-indicator'
 
@@ -26,14 +35,24 @@ const initialValues: RegisterFormInput = {
   interestIds: [],
 }
 
-export function RegisterPage() {
-  const [step, setStep] = useState(1)
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+interface RegisterPageProps {
+  onNavigate: (path: string) => void
+}
+
+export function RegisterPage({ onNavigate }: RegisterPageProps) {
+  const [step, setStep] = useState<1 | 2 | 3>(1)
   const [options, setOptions] = useState<RegistrationOptions | null>(null)
+  const [validatedEmail, setValidatedEmail] = useState('')
+  const [universityError, setUniversityError] = useState('')
+  const [isCheckingUniversity, setIsCheckingUniversity] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
-  const [successMessage, setSuccessMessage] = useState('')
-  const [canResendVerification, setCanResendVerification] = useState(false)
+  const [verificationMessage, setVerificationMessage] = useState('')
   const [resendMessage, setResendMessage] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
   const [isLoading, setIsLoading] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const form = useForm<RegisterFormInput, unknown, RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: initialValues,
@@ -52,7 +71,61 @@ export function RegisterPage() {
     (faculty) => faculty.id === selectedFacultyId,
   )
 
-  const continueToAcademicInfo = async () => {
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = window.setTimeout(
+      () => setResendCooldown((current) => current - 1),
+      1000,
+    )
+    return () => window.clearTimeout(timer)
+  }, [resendCooldown])
+
+  const detectUniversity = async (): Promise<RegistrationOptions | null> => {
+    const email = form.getValues('email').trim()
+    if (!emailPattern.test(email)) {
+      setUniversityError('Ingresa un correo institucional válido.')
+      return null
+    }
+
+    setIsCheckingUniversity(true)
+    setUniversityError('')
+    try {
+      const result = await authApi.getRegistrationOptions(email)
+      setOptions(result)
+      setValidatedEmail(email)
+      form.setValue('facultyId', '')
+      form.setValue('careerId', '')
+      return result
+    } catch (error) {
+      setOptions(null)
+      setValidatedEmail('')
+      setUniversityError(
+        getApiErrorMessage(
+          error,
+          'Tu universidad aún no está disponible para el registro.',
+        ),
+      )
+      return null
+    } finally {
+      setIsCheckingUniversity(false)
+    }
+  }
+
+  const emailRegistration = form.register('email', {
+    onChange: () => {
+      setOptions(null)
+      setValidatedEmail('')
+      setUniversityError('')
+      form.setValue('facultyId', '')
+      form.setValue('careerId', '')
+    },
+    onBlur: () => {
+      const email = form.getValues('email').trim()
+      if (email.includes('@')) void detectUniversity()
+    },
+  })
+
+  const validateAccount = async () => {
     setErrorMessage('')
     const valid = await form.trigger([
       'firstName',
@@ -62,40 +135,36 @@ export function RegisterPage() {
       'confirmPassword',
     ])
     if (!valid) return
-
-    setIsLoading(true)
-    try {
-      const registrationOptions = await authApi.getRegistrationOptions(
-        form.getValues('email'),
-      )
-      setOptions(registrationOptions)
-      setStep(2)
-    } catch (error) {
-      setErrorMessage(
-        getApiErrorMessage(
-          error,
-          'No se pudo validar la universidad. Inténtalo nuevamente.',
-        ),
-      )
-    } finally {
-      setIsLoading(false)
-    }
+    await detectUniversity()
   }
 
   const continueToInterests = async () => {
     setErrorMessage('')
+    if (!options) {
+      await validateAccount()
+      return
+    }
     const valid = await form.trigger(['facultyId', 'careerId'])
-    if (valid) setStep(3)
+    if (valid) setStep(2)
   }
 
-  const submitRegistration = form.handleSubmit(async (values) => {
+  const submitRegistration = async (includeInterests: boolean) => {
     setErrorMessage('')
-    setIsLoading(true)
+    const values = form.getValues()
+    setIsSaving(true)
     try {
-      const result = await authApi.register(values)
-      setSuccessMessage(result.message)
+      const result = await authApi.register({
+        firstName: values.firstName,
+        lastName: values.lastName,
+        email: values.email,
+        password: values.password,
+        facultyId: values.facultyId,
+        careerId: values.careerId,
+        interestIds: includeInterests ? values.interestIds : [],
+      })
+      setVerificationMessage(result.message)
+      setStep(3)
     } catch (error) {
-      setCanResendVerification(true)
       setErrorMessage(
         getApiErrorMessage(
           error,
@@ -103,9 +172,9 @@ export function RegisterPage() {
         ),
       )
     } finally {
-      setIsLoading(false)
+      setIsSaving(false)
     }
-  })
+  }
 
   const resendVerification = async () => {
     setErrorMessage('')
@@ -114,6 +183,7 @@ export function RegisterPage() {
     try {
       const result = await authApi.resendVerification(form.getValues('email'))
       setResendMessage(result.message)
+      setResendCooldown(60)
     } catch (error) {
       setErrorMessage(
         getApiErrorMessage(
@@ -133,47 +203,104 @@ export function RegisterPage() {
     form.setValue('interestIds', nextIds, { shouldValidate: true })
   }
 
-  if (successMessage) {
+  if (step === 3) {
     return (
-      <main className="auth-shell">
-        <AuthBrandPanel
-          eyebrow="Ideas que conectan"
-          title="La próxima gran idea empieza en comunidad."
-          description="Encuentra proyectos, comparte conocimiento y crea impacto junto a tu comunidad universitaria."
-        />
+      <AuthLayout
+        currentPath="/registro"
+        onNavigate={onNavigate}
+        eyebrow="Ideas que conectan"
+        title="La próxima gran idea empieza en comunidad."
+        description="Encuentra proyectos, comparte conocimiento y crea impacto junto a tu comunidad universitaria."
+      >
         <section className="auth-main">
-          <div className="status-card" role="status">
-            <a className="auth-home-link" href="/">
-              <ArrowLeft size={16} aria-hidden="true" />
-              Volver al inicio
-            </a>
-            <div className="status-icon" aria-hidden="true">✉</div>
+          <div className="auth-card auth-verification-card">
+            <div className="status-icon status-icon-accent" aria-hidden="true">
+              <MailCheck size={24} />
+            </div>
             <p className="eyebrow">Un último paso</p>
-            <h1>Revisa tu correo</h1>
-            <p>{successMessage} Si no lo ves, revisa también la carpeta de spam.</p>
+            <h2>Verifica tu correo</h2>
+            <p className="card-intro" role="status">
+              {verificationMessage ||
+                'Te enviamos un enlace de verificación a tu correo institucional.'}
+            </p>
+            <p className="verification-email">
+              {form.getValues('email')}
+            </p>
+            <p className="field-hint">
+              Si no lo ves, revisa también la carpeta de spam. El enlace estará
+              activo por tiempo limitado.
+            </p>
+            <div className="button-row button-row-stack">
+              <button
+                className="button button-primary button-block"
+                type="button"
+                onClick={() => void resendVerification()}
+                disabled={isLoading || resendCooldown > 0}
+              >
+                <RefreshCw size={16} aria-hidden="true" />
+                {isLoading
+                  ? 'Enviando…'
+                  : resendCooldown > 0
+                    ? `Reenviar en ${resendCooldown} s`
+                    : 'Reenviar enlace'}
+              </button>
+              <button
+                className="button button-secondary button-block"
+                type="button"
+                onClick={() => {
+                  setStep(1)
+                  setVerificationMessage('')
+                  setResendMessage('')
+                  setResendCooldown(0)
+                }}
+              >
+                Cambiar correo
+              </button>
+            </div>
+            {resendMessage && (
+              <p className="field-hint auth-info" role="status">
+                {resendMessage}
+              </p>
+            )}
+            <p className="auth-link">
+              ¿Ya verificaste?{' '}
+              <button
+                className="auth-inline-link"
+                type="button"
+                onClick={() => onNavigate('/iniciar-sesion')}
+              >
+                Inicia sesión
+              </button>
+            </p>
           </div>
         </section>
-      </main>
+        <NotificationModal
+          errorMessage={errorMessage}
+          onClose={() => setErrorMessage('')}
+        />
+      </AuthLayout>
     )
   }
 
   return (
-    <main className="auth-shell">
-      <AuthBrandPanel
-        eyebrow="Ideas que conectan"
-        title="La próxima gran idea empieza en comunidad."
-        description="Encuentra proyectos, comparte conocimiento y crea impacto junto a tu comunidad universitaria."
-      />
+    <AuthLayout
+      currentPath="/registro"
+      onNavigate={onNavigate}
+      eyebrow="Ideas que conectan"
+      title="La próxima gran idea empieza en comunidad."
+      description="Encuentra proyectos, comparte conocimiento y crea impacto junto a tu comunidad universitaria."
+    >
       <section className="auth-main">
-        <div className="auth-card">
-          <a className="auth-home-link" href="/">
-            <ArrowLeft size={16} aria-hidden="true" />
-            Volver al inicio
-          </a>
-          <p className="eyebrow">Únete a la comunidad</p>
-          <h2>Crea tu cuenta</h2>
+        <div className="auth-card auth-card-wide">
+          <div className="auth-card-topline">
+            <span className="eyebrow">Únete a la comunidad</span>
+            <span className="step-caption">Paso {step} de 3</span>
+          </div>
+          <h2>{step === 1 ? 'Crea tu cuenta' : 'Elige tus intereses'}</h2>
           <p className="card-intro">
-            Conecta con personas e ideas que impulsan la investigación universitaria.
+            {step === 1
+              ? 'Conecta con personas e ideas que impulsan la investigación universitaria.'
+              : 'Personaliza tu bienvenida y descubre proyectos afines a tus áreas de estudio.'}
           </p>
           <div
             className="stepper"
@@ -190,28 +317,14 @@ export function RegisterPage() {
               />
             ))}
           </div>
-          <p className="step-caption">Paso {step} de 3</p>
 
-          {canResendVerification && (
-            <div className="resend-section">
-              <p className="field-hint">
-                Si la cuenta quedó pendiente, puedes solicitar otro enlace cuando el correo esté disponible.
-              </p>
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={() => void resendVerification()}
-                disabled={isLoading}
-              >
-                {isLoading ? 'Enviando…' : 'Reenviar correo de verificación'}
-              </button>
-              {resendMessage && (
-                <p className="field-hint" role="status">{resendMessage}</p>
-              )}
-            </div>
-          )}
-
-          <form onSubmit={submitRegistration} noValidate>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (step === 1) void continueToInterests()
+            }}
+            noValidate
+          >
             {step === 1 && (
               <>
                 <div className="form-grid">
@@ -232,13 +345,47 @@ export function RegisterPage() {
                 </div>
                 <TextField
                   label="Correo institucional"
-                  placeholder="nombre@universidad.edu"
+                  placeholder="nombre@universidad.edu.ec"
                   type="email"
                   autoComplete="email"
-                  hint="Usaremos el dominio para validar que tu universidad esté activa."
-                  registration={form.register('email')}
+                  registration={emailRegistration}
                   error={form.formState.errors.email?.message}
                 />
+                <div className="university-status">
+                  {isCheckingUniversity && (
+                    <p className="university-status-line is-loading" role="status">
+                      <LoaderCircle
+                        className="spin"
+                        size={17}
+                        aria-hidden="true"
+                      />
+                      Validando el dominio de tu universidad…
+                    </p>
+                  )}
+                  {!isCheckingUniversity && options && (
+                    <div className="university-detected">
+                      <CheckCircle2 size={20} aria-hidden="true" />
+                      <div>
+                        <strong>{options.university.name}</strong>
+                        <small>
+                          Universidad reconocida por tu correo institucional
+                        </small>
+                      </div>
+                    </div>
+                  )}
+                  {!isCheckingUniversity && universityError && (
+                    <p className="university-status-line is-error" role="alert">
+                      <AlertCircle size={17} aria-hidden="true" />
+                      {universityError}
+                    </p>
+                  )}
+                  {!isCheckingUniversity && !options && !universityError && (
+                    <p className="field-hint">
+                      Usaremos el dominio del correo para validar que tu
+                      universidad esté activa.
+                    </p>
+                  )}
+                </div>
                 <PasswordField
                   label="Contraseña"
                   autoComplete="new-password"
@@ -255,106 +402,113 @@ export function RegisterPage() {
                   registration={form.register('confirmPassword')}
                   error={form.formState.errors.confirmPassword?.message}
                 />
+
+                {options && (
+                  <div className="academic-block">
+                    <div className="academic-block-heading">
+                      <span className="section-eyebrow">Perfil académico</span>
+                      <p>
+                        {validatedEmail
+                          ? `Datos de ${options.university.name}`
+                          : 'Completa tu información académica.'}
+                      </p>
+                    </div>
+                    <label className="field">
+                      <span className="field-label">Facultad</span>
+                      <select
+                        {...form.register('facultyId', {
+                          onChange: () => form.setValue('careerId', ''),
+                        })}
+                        aria-invalid={Boolean(form.formState.errors.facultyId)}
+                      >
+                        <option value="">Selecciona tu facultad</option>
+                        {options.faculties.map((faculty) => (
+                          <option key={faculty.id} value={faculty.id}>
+                            {faculty.name}
+                          </option>
+                        ))}
+                      </select>
+                      {form.formState.errors.facultyId?.message && (
+                        <span className="field-error">
+                          {form.formState.errors.facultyId.message}
+                        </span>
+                      )}
+                    </label>
+                    <label className="field">
+                      <span className="field-label">Carrera</span>
+                      <select
+                        {...form.register('careerId')}
+                        disabled={!selectedFaculty}
+                        aria-invalid={Boolean(form.formState.errors.careerId)}
+                      >
+                        <option value="">Selecciona tu carrera</option>
+                        {selectedFaculty?.careers.map((career) => (
+                          <option key={career.id} value={career.id}>
+                            {career.name}
+                          </option>
+                        ))}
+                      </select>
+                      {form.formState.errors.careerId?.message && (
+                        <span className="field-error">
+                          {form.formState.errors.careerId.message}
+                        </span>
+                      )}
+                    </label>
+                    {options.faculties.length === 0 && (
+                      <p className="form-error">
+                        Esta universidad aún no tiene facultades disponibles para
+                        el registro.
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div className="button-row">
-                  <button
-                    className="button button-primary"
-                    type="button"
-                    onClick={continueToAcademicInfo}
-                    disabled={isLoading}
-                  >
-                    {isLoading ? 'Validando universidad…' : 'Continuar'}
-                  </button>
+                  {!options ? (
+                    <button
+                      className="button button-primary button-block"
+                      type="button"
+                      onClick={() => void validateAccount()}
+                      disabled={isCheckingUniversity}
+                    >
+                      {isCheckingUniversity
+                        ? 'Validando universidad…'
+                        : 'Validar universidad'}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <button
+                      className="button button-primary button-block"
+                      type="button"
+                      onClick={() => void continueToInterests()}
+                      disabled={options.faculties.length === 0}
+                    >
+                      Siguiente
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               </>
             )}
 
             {step === 2 && options && (
               <>
-                <div className="university-badge">
-                  Universidad: {options.university.name}
-                </div>
-                <label className="field">
-                  <span className="field-label">Facultad</span>
-                  <select
-                    {...form.register('facultyId', {
-                      onChange: () => form.setValue('careerId', ''),
-                    })}
-                    aria-invalid={Boolean(form.formState.errors.facultyId)}
-                  >
-                    <option value="">Selecciona tu facultad</option>
-                    {options.faculties.map((faculty) => (
-                      <option key={faculty.id} value={faculty.id}>
-                        {faculty.name}
-                      </option>
-                    ))}
-                  </select>
-                  {form.formState.errors.facultyId?.message && (
-                    <span className="field-error">
-                      {form.formState.errors.facultyId.message}
-                    </span>
-                  )}
-                </label>
-                <label className="field">
-                  <span className="field-label">Carrera</span>
-                  <select
-                    {...form.register('careerId')}
-                    disabled={!selectedFaculty}
-                    aria-invalid={Boolean(form.formState.errors.careerId)}
-                  >
-                    <option value="">Selecciona tu carrera</option>
-                    {selectedFaculty?.careers.map((career) => (
-                      <option key={career.id} value={career.id}>
-                        {career.name}
-                      </option>
-                    ))}
-                  </select>
-                  {form.formState.errors.careerId?.message && (
-                    <span className="field-error">
-                      {form.formState.errors.careerId.message}
-                    </span>
-                  )}
-                </label>
-                {options.faculties.length === 0 && (
-                  <p className="form-error">
-                    Esta universidad aún no tiene facultades disponibles para el registro.
-                  </p>
-                )}
-                <div className="button-row">
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => setStep(1)}
-                  >
-                    Atrás
-                  </button>
-                  <button
-                    className="button button-primary"
-                    type="button"
-                    onClick={continueToInterests}
-                    disabled={options.faculties.length === 0}
-                  >
-                    Continuar
-                  </button>
-                </div>
-              </>
-            )}
-
-            {step === 3 && options && (
-              <>
                 <p className="group-label">
-                  ¿Qué temas te interesan? <span className="field-hint">(opcional)</span>
+                  ¿Qué temas te interesan?{' '}
+                  <span className="field-hint">(opcional)</span>
                 </p>
                 <p className="field-hint">
-                  Personaliza tu bienvenida y descubre proyectos afines.
+                  Puedes cambiarlos más adelante desde tu perfil.
                 </p>
                 <div className="interest-list">
                   {options.interests.map((interest) => (
-                    <label className="interest-option" key={interest.id}>
+                    <label className="interest-chip" key={interest.id}>
                       <input
                         type="checkbox"
                         checked={selectedInterestIds.includes(interest.id)}
                         onChange={() => toggleInterest(interest.id)}
                       />
+                      <Sparkles size={14} aria-hidden="true" />
                       {interest.name}
                     </label>
                   ))}
@@ -364,27 +518,46 @@ export function RegisterPage() {
                     Podrás agregar tus intereses más adelante desde tu perfil.
                   </p>
                 )}
-                <div className="button-row">
+                <div className="button-row button-row-wrap">
                   <button
-                    className="button button-secondary"
+                    className="button button-ghost"
                     type="button"
-                    onClick={() => setStep(2)}
+                    onClick={() => setStep(1)}
+                    disabled={isSaving}
                   >
+                    <ArrowLeft size={16} aria-hidden="true" />
                     Atrás
                   </button>
                   <button
-                    className="button button-primary"
-                    type="submit"
-                    disabled={isLoading}
+                    className="button button-secondary"
+                    type="button"
+                    onClick={() => void submitRegistration(false)}
+                    disabled={isSaving}
                   >
-                    {isLoading ? 'Creando cuenta…' : 'Crear cuenta'}
+                    Omitir por ahora
+                  </button>
+                  <button
+                    className="button button-primary"
+                    type="button"
+                    onClick={() => void submitRegistration(true)}
+                    disabled={isSaving}
+                  >
+                    {isSaving ? 'Creando cuenta…' : 'Crear cuenta'}
                   </button>
                 </div>
               </>
             )}
           </form>
+
           <p className="auth-link">
-            ¿Ya tienes cuenta? <a href="/login">Iniciar sesión</a>
+            ¿Ya tienes cuenta?{' '}
+            <button
+              className="auth-inline-link"
+              type="button"
+              onClick={() => onNavigate('/iniciar-sesion')}
+            >
+              Iniciar sesión
+            </button>
           </p>
         </div>
       </section>
@@ -392,7 +565,7 @@ export function RegisterPage() {
         errorMessage={errorMessage}
         onClose={() => setErrorMessage('')}
       />
-    </main>
+    </AuthLayout>
   )
 }
 

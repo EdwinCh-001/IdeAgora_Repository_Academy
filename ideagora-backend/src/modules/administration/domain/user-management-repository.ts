@@ -59,18 +59,6 @@ export interface UserManagementRepository {
   }): Promise<ManagedUser | null>;
 }
 
-export interface UserStatusEmailSender {
-  sendStatusChangeEmail(input: {
-    email: string;
-    firstName: string;
-    status: 'ACTIVE' | 'SUSPENDED';
-    reason: string;
-    endsAt: Date | null;
-    actorName: string;
-  }): Promise<void>;
-}
-
 export const USER_MANAGEMENT_REPOSITORY = Symbol(
   'USER_MANAGEMENT_REPOSITORY',
 );
-export const USER_STATUS_EMAIL_SENDER = Symbol('USER_STATUS_EMAIL_SENDER');

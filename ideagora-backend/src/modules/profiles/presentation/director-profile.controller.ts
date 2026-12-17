@@ -22,19 +22,21 @@ import { DownloadDirectorDocumentUseCase } from '../application/download-directo
 import { GetDirectorProfileUseCase } from '../application/get-director-profile.use-case.js';
 import { SaveDirectorProfileUseCase } from '../application/save-director-profile.use-case.js';
 import { UploadDirectorDocumentUseCase } from '../application/upload-director-document.use-case.js';
+import { SubmitDirectorApplicationUseCase } from '../application/submit-director-application.use-case.js';
 import type { DirectorProfileActor } from '../domain/director-profile-repository.js';
 import type { UploadedPdfFile } from '../infrastructure/director-document.storage.js';
 import { SaveDirectorProfileDto } from './dto/save-director-profile.dto.js';
 
 @Controller('profiles/me')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('DIRECTOR')
+@Roles('STUDENT', 'DIRECTOR')
 export class DirectorProfileController {
   constructor(
     private readonly getDirectorProfile: GetDirectorProfileUseCase,
     private readonly saveDirectorProfile: SaveDirectorProfileUseCase,
     private readonly uploadDirectorDocument: UploadDirectorDocumentUseCase,
     private readonly downloadDirectorDocument: DownloadDirectorDocumentUseCase,
+    private readonly submitDirectorApplication: SubmitDirectorApplicationUseCase,
   ) {}
 
   @Get()
@@ -69,6 +71,11 @@ export class DirectorProfileController {
     return this.uploadDirectorDocument.execute(this.getActor(request), file);
   }
 
+  @Post('submit')
+  submit(@Req() request: AuthenticatedRequest) {
+    return this.submitDirectorApplication.execute(this.getActor(request));
+  }
+
   @Get('documents/:documentId')
   async download(
     @Param('documentId', new ParseUUIDPipe()) documentId: string,
@@ -93,6 +100,7 @@ export class DirectorProfileController {
       firstName: request.user.firstName,
       lastName: request.user.lastName,
       ipAddress: request.ip ?? null,
+      role: request.user.role,
     };
   }
 }

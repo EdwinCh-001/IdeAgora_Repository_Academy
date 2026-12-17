@@ -11,6 +11,7 @@ import {
   user_status,
 } from '../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { EmailOutboxService } from '../../email/email-outbox.service.js';
 import type {
   LocalAdminInvitationDraft,
   UniversityActor,
@@ -41,7 +42,10 @@ const universityRelations = {
 
 @Injectable()
 export class PrismaUniversityRepository implements UniversityRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly emailOutbox: EmailOutboxService,
+  ) {}
 
   async list(): Promise<UniversityRecord[]> {
     const universities = await this.prisma.universities.findMany({
@@ -332,10 +336,11 @@ export class PrismaUniversityRepository implements UniversityRepository {
     actor: UniversityActor,
   ): Promise<Array<{ id: string; email: string; firstName: string }>> {
     try {
-      return await this.prisma.$transaction(async (transaction) => {
+      const createdAdministrators = await this.prisma.$transaction(
+        async (transaction) => {
         const university = await transaction.universities.findUnique({
           where: { id: universityId },
-          select: { id: true },
+          select: { id: true, name: true },
         });
         if (!university) {
           throw new NotFoundException('Universidad no encontrada.');
@@ -399,6 +404,13 @@ export class PrismaUniversityRepository implements UniversityRepository {
               expires_at: administrator.tokenExpiresAt,
             },
           });
+          await this.emailOutbox.enqueue(transaction, {
+            kind: 'admin-invitation',
+            email: user.email,
+            firstName: user.first_name,
+            universityName: university.name,
+            token: administrator.token,
+          }, user.id);
           await this.writeAudit(transaction, actor, {
             action: 'LOCAL_ADMIN_INVITED',
             entityId: user.id,
@@ -414,7 +426,10 @@ export class PrismaUniversityRepository implements UniversityRepository {
           });
         }
         return createdAdministrators;
-      });
+        },
+      );
+      this.emailOutbox.notify();
+      return createdAdministrators;
     } catch (error) {
       this.throwForUniqueConstraint(error);
     }
@@ -442,9 +457,10 @@ export class PrismaUniversityRepository implements UniversityRepository {
     administratorId: string,
     tokenHash: string,
     tokenExpiresAt: Date,
+    token: string,
     actor: UniversityActor,
   ): Promise<boolean> {
-    return this.prisma.$transaction(async (transaction) => {
+    const replaced = await this.prisma.$transaction(async (transaction) => {
       const user = await transaction.users.findFirst({
         where: {
           id: administratorId,
@@ -460,6 +476,13 @@ export class PrismaUniversityRepository implements UniversityRepository {
         },
       });
       if (!user || !user.university_id) {
+        return false;
+      }
+      const university = await transaction.universities.findUnique({
+        where: { id: user.university_id },
+        select: { name: true },
+      });
+      if (!university) {
         return false;
       }
 
@@ -484,8 +507,19 @@ export class PrismaUniversityRepository implements UniversityRepository {
         entityId: administratorId,
         metadata: { email: user.email },
       });
+      await this.emailOutbox.enqueue(transaction, {
+        kind: 'admin-invitation',
+        email: user.email,
+        firstName: user.first_name,
+        universityName: university.name,
+        token,
+      }, administratorId);
       return true;
     });
+    if (replaced) {
+      this.emailOutbox.notify();
+    }
+    return replaced;
   }
 
   private mapUniversity(university: {

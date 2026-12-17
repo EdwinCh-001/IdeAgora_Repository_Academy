@@ -35,13 +35,15 @@ const emptyUniversity: UniversityFormValues = {
 }
 
 interface UniversityAdminPageProps {
+  administratorName: string
   onLogout: () => Promise<void>
-  onManageUsers: () => void
+  onNavigate: (path: string) => void
 }
 
 export function UniversityAdminPage({
+  administratorName,
   onLogout,
-  onManageUsers,
+  onNavigate,
 }: UniversityAdminPageProps) {
   const [universities, setUniversities] = useState<UniversityRecord[]>([])
   const [selected, setSelected] = useState<UniversityRecord | null>(null)
@@ -337,28 +339,19 @@ export function UniversityAdminPage({
 
   return (
     <AdminWorkspace
+      role="ADMIN_GLOBAL"
       roleLabel="Administrador global"
-      links={[
-        { id: 'universities', label: 'Universidades', active: true },
-        { id: 'users', label: 'Usuarios', onClick: onManageUsers },
-      ]}
+      activeSection="universities"
+      userName={administratorName}
+      onNavigate={onNavigate}
+      onLogout={onLogout}
     >
     <main className="university-admin">
       <header className="university-admin-header">
         <div>
           <p className="eyebrow">Administración global</p>
           <h1>Universidades</h1>
-          <p>Gestiona instituciones, sedes, dominios y representantes.</p>
         </div>
-        <nav className="admin-header-actions" aria-label="Navegación">
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => void onLogout()}
-          >
-            Cerrar sesión
-          </button>
-        </nav>
       </header>
 
       <NotificationModal

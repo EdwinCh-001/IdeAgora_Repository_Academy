@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthenticationModule } from '../authentication/authentication.module.js';
 import {
-  ADMIN_INVITATION_EMAIL_SENDER,
   UNIVERSITY_REPOSITORY,
 } from './domain/university-repository.js';
 import { ACADEMIC_STRUCTURE_REPOSITORY } from './domain/academic-structure-repository.js';
@@ -26,7 +25,6 @@ import { PrismaUniversityRepository } from './infraestructure/prisma-university.
 import { AcademicStructureController } from './presentation/academic-structure.controller.js';
 import { AdminProfilePhotosController } from './presentation/admin-profile-photos.controller.js';
 import { UniversitiesController } from './presentation/universities.controller.js';
-import { SmtpVerificationEmailSender } from '../authentication/infraestructure/smtp-verification-email.sender.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { PrismaModule } from '../../prisma/prisma.module.js';
@@ -64,10 +62,6 @@ import { PrismaModule } from '../../prisma/prisma.module.js';
     {
       provide: ACADEMIC_STRUCTURE_REPOSITORY,
       useClass: PrismaAcademicStructureRepository,
-    },
-    {
-      provide: ADMIN_INVITATION_EMAIL_SENDER,
-      useExisting: SmtpVerificationEmailSender,
     },
   ],
 })

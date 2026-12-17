@@ -1,18 +1,25 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import {
   Prisma,
+  notification_type,
   user_role,
   user_status,
   validation_status,
 } from '../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type {
+  DirectorAcademicDegree,
   DirectorProfileActor,
   DirectorProfileDraft,
   DirectorProfileRecord,
   DirectorProfileRepository,
   DirectorProfileValidationStatus,
   DirectorReviewProfile,
+  DirectorWorkExperience,
   StoredDirectorDocument,
 } from '../domain/director-profile-repository.js';
 
@@ -45,6 +52,7 @@ const reviewProfileSelect = {
       first_name: true,
       last_name: true,
       email: true,
+      role: true,
       universities: { select: { name: true } },
       campuses: { select: { name: true } },
     },
@@ -84,6 +92,23 @@ export class PrismaDirectorProfileRepository
     draft: DirectorProfileDraft,
   ): Promise<DirectorProfileRecord> {
     const now = new Date();
+    const validationStatus =
+      actor.role === 'STUDENT'
+        ? validation_status.DRAFT
+        : validation_status.PENDING;
+    const academicDegrees: Prisma.InputJsonValue =
+      draft.academicDegrees.map((degree) => ({
+        title: degree.title,
+        institution: degree.institution,
+        year: degree.year,
+      }));
+    const workExperience: Prisma.InputJsonValue =
+      draft.workExperience.map((experience) => ({
+        position: experience.position,
+        institution: experience.institution,
+        period: experience.period,
+        description: experience.description,
+      }));
     return this.prisma.$transaction(async (transaction) => {
       const profile = await transaction.director_profiles.upsert({
         where: { user_id: actor.id },
@@ -91,18 +116,18 @@ export class PrismaDirectorProfileRepository
           user_id: actor.id,
           summary: draft.summary,
           specializations: draft.specializations,
-          academic_degrees: draft.academicDegrees,
-          work_experience: draft.workExperience,
+          academic_degrees: academicDegrees,
+          work_experience: workExperience,
           external_links: draft.externalLinks,
-          validation_status: validation_status.PENDING,
+          validation_status: validationStatus,
         },
         update: {
           summary: draft.summary,
           specializations: draft.specializations,
-          academic_degrees: draft.academicDegrees,
-          work_experience: draft.workExperience,
+          academic_degrees: academicDegrees,
+          work_experience: workExperience,
           external_links: draft.externalLinks,
-          validation_status: validation_status.PENDING,
+          validation_status: validationStatus,
           validated_by: null,
           validated_at: null,
           rejection_reason: null,
@@ -113,6 +138,44 @@ export class PrismaDirectorProfileRepository
       await this.writeAudit(transaction, actor, {
         action: 'DIRECTOR_PROFILE_SAVED',
         profileId: profile.id,
+        metadata: { validation_status: validationStatus },
+      });
+      return this.mapProfile(profile);
+    });
+  }
+
+  async submitApplication(
+    actor: DirectorProfileActor,
+    profileId: string,
+    now: Date,
+  ): Promise<DirectorProfileRecord | null> {
+    return this.prisma.$transaction(async (transaction) => {
+      const submitted = await transaction.director_profiles.updateMany({
+        where: {
+          id: profileId,
+          user_id: actor.id,
+          validation_status: validation_status.DRAFT,
+        },
+        data: {
+          validation_status: validation_status.PENDING,
+          rejection_reason: null,
+          updated_at: now,
+        },
+      });
+      if (submitted.count !== 1) {
+        return null;
+      }
+
+      const profile = await transaction.director_profiles.findUnique({
+        where: { id: profileId },
+        select: profileSelect,
+      });
+      if (!profile) {
+        return null;
+      }
+      await this.writeAudit(transaction, actor, {
+        action: 'DIRECTOR_APPLICATION_SUBMITTED',
+        profileId,
         metadata: { validation_status: validation_status.PENDING },
       });
       return this.mapProfile(profile);
@@ -124,6 +187,10 @@ export class PrismaDirectorProfileRepository
     document: Omit<StoredDirectorDocument, 'id'>,
     actor: DirectorProfileActor,
   ): Promise<DirectorProfileRecord | null> {
+    const validationStatus =
+      actor.role === 'STUDENT'
+        ? validation_status.DRAFT
+        : validation_status.PENDING;
     return this.prisma.$transaction(async (transaction) => {
       const profile = await transaction.director_profiles.findUnique({
         where: { user_id: userId },
@@ -145,7 +212,7 @@ export class PrismaDirectorProfileRepository
       const updatedProfile = await transaction.director_profiles.update({
         where: { id: profile.id },
         data: {
-          validation_status: validation_status.PENDING,
+          validation_status: validationStatus,
           validated_by: null,
           validated_at: null,
           rejection_reason: null,
@@ -318,6 +385,56 @@ export class PrismaDirectorProfileRepository
           reason: input.reason,
         },
       });
+      const profile = await transaction.director_profiles.findUnique({
+        where: { id: input.profileId },
+        select: {
+          user_id: true,
+          users_director_profiles_user_idTousers: {
+            select: { role: true },
+          },
+        },
+      });
+      if (profile) {
+        if (
+          input.decision === 'APPROVED' &&
+          profile.users_director_profiles_user_idTousers.role ===
+            user_role.STUDENT
+        ) {
+          const promoted = await transaction.users.updateMany({
+            where: {
+              id: profile.user_id,
+              role: user_role.STUDENT,
+              status: user_status.ACTIVE,
+            },
+            data: { role: user_role.DIRECTOR, updated_at: input.now },
+          });
+          if (promoted.count !== 1) {
+            throw new ConflictException(
+              'No se pudo actualizar el rol del solicitante. Actualiza la lista e inténtalo nuevamente.',
+            );
+          }
+        }
+        await transaction.notifications.create({
+          data: {
+            user_id: profile.user_id,
+            type: notification_type.DIRECTOR_PROFILE_DECISION,
+            title:
+              input.decision === 'APPROVED'
+                ? 'Hoja de vida validada'
+                : 'Hoja de vida observada',
+            message:
+              input.decision === 'APPROVED'
+                ? 'Tu hoja de vida fue validada por la administración. Ya puedes dirigir proyectos.'
+                : `Tu hoja de vida fue revisada y requiere ajustes.${input.reason ? ` Motivo: ${input.reason}` : ''}`.slice(
+                    0,
+                    500,
+                  ),
+            entity_type: 'DIRECTOR_PROFILE',
+            entity_id: input.profileId,
+            created_at: input.now,
+          },
+        });
+      }
       return input.decision;
     });
   }
@@ -356,7 +473,7 @@ export class PrismaDirectorProfileRepository
     scope: AdministratorScope,
   ): Prisma.usersWhereInput {
     return {
-      role: user_role.DIRECTOR,
+      role: { in: [user_role.STUDENT, user_role.DIRECTOR] },
       status: user_status.ACTIVE,
       university_id: scope.universityId,
       ...(scope.campusId ? { campus_id: scope.campusId } : {}),
@@ -371,11 +488,11 @@ export class PrismaDirectorProfileRepository
         profile.specializations,
         'áreas de especialización',
       ),
-      academicDegrees: this.parseStringArray(
+      academicDegrees: this.parseAcademicDegrees(
         profile.academic_degrees,
         'títulos académicos',
       ),
-      workExperience: this.parseStringArray(
+      workExperience: this.parseWorkExperience(
         profile.work_experience,
         'experiencia laboral',
       ),
@@ -397,6 +514,14 @@ export class PrismaDirectorProfileRepository
 
   private mapReviewProfile(profile: ReviewProfileRow): DirectorReviewProfile {
     const director = profile.users_director_profiles_user_idTousers;
+    if (
+      director.role !== user_role.STUDENT &&
+      director.role !== user_role.DIRECTOR
+    ) {
+      throw new InternalServerErrorException(
+        'La solicitud de revisión tiene un rol de usuario inválido.',
+      );
+    }
     return {
       ...this.mapProfile(profile),
       director: {
@@ -406,6 +531,7 @@ export class PrismaDirectorProfileRepository
         email: director.email,
         universityName: director.universities?.name ?? null,
         campusName: director.campuses?.name ?? null,
+        role: director.role,
       },
     };
   }
@@ -433,6 +559,82 @@ export class PrismaDirectorProfileRepository
       );
     }
     return value;
+  }
+
+  private parseAcademicDegrees(
+    value: Prisma.JsonValue,
+    label: string,
+  ): DirectorAcademicDegree[] {
+    if (!Array.isArray(value)) {
+      throw new InternalServerErrorException(
+        `Los datos guardados para ${label} tienen un formato inválido.`,
+      );
+    }
+    return value.map((item) => {
+      if (typeof item === 'string') {
+        return { title: item, institution: '', year: '' };
+      }
+      if (
+        typeof item !== 'object' ||
+        item === null ||
+        Array.isArray(item) ||
+        typeof item.title !== 'string' ||
+        (item.institution !== undefined &&
+          typeof item.institution !== 'string') ||
+        (item.year !== undefined && typeof item.year !== 'string')
+      ) {
+        throw new InternalServerErrorException(
+          `Los datos guardados para ${label} tienen un formato inválido.`,
+        );
+      }
+      return {
+        title: item.title,
+        institution: item.institution ?? '',
+        year: item.year ?? '',
+      };
+    });
+  }
+
+  private parseWorkExperience(
+    value: Prisma.JsonValue,
+    label: string,
+  ): DirectorWorkExperience[] {
+    if (!Array.isArray(value)) {
+      throw new InternalServerErrorException(
+        `Los datos guardados para ${label} tienen un formato inválido.`,
+      );
+    }
+    return value.map((item) => {
+      if (typeof item === 'string') {
+        return {
+          position: item,
+          institution: '',
+          period: '',
+          description: '',
+        };
+      }
+      if (
+        typeof item !== 'object' ||
+        item === null ||
+        Array.isArray(item) ||
+        typeof item.position !== 'string' ||
+        (item.institution !== undefined &&
+          typeof item.institution !== 'string') ||
+        (item.period !== undefined && typeof item.period !== 'string') ||
+        (item.description !== undefined &&
+          typeof item.description !== 'string')
+      ) {
+        throw new InternalServerErrorException(
+          `Los datos guardados para ${label} tienen un formato inválido.`,
+        );
+      }
+      return {
+        position: item.position,
+        institution: item.institution ?? '',
+        period: item.period ?? '',
+        description: item.description ?? '',
+      };
+    });
   }
 
   private async writeAudit(

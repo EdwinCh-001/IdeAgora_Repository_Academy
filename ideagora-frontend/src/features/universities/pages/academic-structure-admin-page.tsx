@@ -32,15 +32,13 @@ const emptyCareer: CareerFormValues = {
 interface AcademicStructureAdminPageProps {
   administratorName: string
   onLogout: () => Promise<void>
-  onManageUsers: () => void
-  onReviewDirectors: () => void
+  onNavigate: (path: string) => void
 }
 
 export function AcademicStructureAdminPage({
   administratorName,
   onLogout,
-  onManageUsers,
-  onReviewDirectors,
+  onNavigate,
 }: AcademicStructureAdminPageProps) {
   const [structure, setStructure] = useState<AcademicStructureRecord | null>(
     null,
@@ -325,20 +323,12 @@ export function AcademicStructureAdminPage({
 
   return (
     <AdminWorkspace
+      role="ADMIN_LOCAL"
       roleLabel="Administrador local"
-      links={[
-        {
-          id: 'academic-structure',
-          label: 'Estructura académica',
-          active: true,
-        },
-        {
-          id: 'director-review',
-          label: 'Validar directores',
-          onClick: onReviewDirectors,
-        },
-        { id: 'users', label: 'Usuarios', onClick: onManageUsers },
-      ]}
+      activeSection="academic-structure"
+      userName={administratorName}
+      onNavigate={onNavigate}
+      onLogout={onLogout}
     >
     <main className="university-admin academic-admin">
       <header className="university-admin-header">
@@ -352,15 +342,6 @@ export function AcademicStructureAdminPage({
               : ' · Administración universitaria'}
           </p>
         </div>
-        <nav className="admin-header-actions" aria-label="Navegación">
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => void onLogout()}
-          >
-            Cerrar sesión
-          </button>
-        </nav>
       </header>
 
       <NotificationModal

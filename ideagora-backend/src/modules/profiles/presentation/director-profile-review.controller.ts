@@ -75,6 +75,7 @@ export class DirectorProfileReviewController {
       firstName: request.user.firstName,
       lastName: request.user.lastName,
       ipAddress: request.ip ?? null,
+      role: request.user.role,
     };
   }
 }

@@ -1,4 +1,5 @@
 export type DirectorProfileValidationStatus =
+  | 'DRAFT'
   | 'PENDING'
   | 'APPROVED'
   | 'REJECTED';
@@ -10,13 +11,27 @@ export interface DirectorProfileActor {
   firstName: string;
   lastName: string;
   ipAddress: string | null;
+  role: 'ADMIN_GLOBAL' | 'ADMIN_LOCAL' | 'STUDENT' | 'DIRECTOR';
+}
+
+export interface DirectorAcademicDegree {
+  title: string;
+  institution: string;
+  year: string;
+}
+
+export interface DirectorWorkExperience {
+  position: string;
+  institution: string;
+  period: string;
+  description: string;
 }
 
 export interface DirectorProfileDraft {
   summary: string;
   specializations: string[];
-  academicDegrees: string[];
-  workExperience: string[];
+  academicDegrees: DirectorAcademicDegree[];
+  workExperience: DirectorWorkExperience[];
   externalLinks: string[];
 }
 
@@ -43,6 +58,7 @@ export interface DirectorReviewProfile extends DirectorProfileRecord {
     email: string;
     universityName: string | null;
     campusName: string | null;
+    role: 'STUDENT' | 'DIRECTOR';
   };
 }
 
@@ -60,6 +76,11 @@ export interface DirectorProfileRepository {
     actor: DirectorProfileActor,
     draft: DirectorProfileDraft,
   ): Promise<DirectorProfileRecord>;
+  submitApplication(
+    actor: DirectorProfileActor,
+    profileId: string,
+    now: Date,
+  ): Promise<DirectorProfileRecord | null>;
   addDocument(
     userId: string,
     document: Omit<StoredDirectorDocument, 'id'>,

@@ -11,9 +11,10 @@ import {
   FileText,
   GraduationCap,
   Link as LinkIcon,
-  LogOut,
+  Plus,
   Send,
   Sparkles,
+  Trash2,
   Upload,
   UserRound,
 } from 'lucide-react'
@@ -24,25 +25,41 @@ import {
   type DirectorProfileFormValues,
 } from '../schemas/director-profile-schema'
 import type {
+  DirectorAcademicDegree,
   DirectorProfile,
   DirectorProfileDraft,
+  DirectorWorkExperience,
 } from '../types/director-profile'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { NotificationModal } from '../../../shared/ui/notification-modal'
+import { UserLayout } from '../../../shared/ui/user-layout'
+import type { AuthenticatedUser } from '../../auth/types/auth-types'
 
 interface DirectorProfilePageProps {
+  user: AuthenticatedUser
   directorName: string
   onBack: () => void
+  onNavigate: (path: string) => void
   onLogout: () => Promise<void>
 }
 
 const emptyValues: DirectorProfileFormValues = {
   summary: '',
-  specializationsText: '',
-  academicDegreesText: '',
-  workExperienceText: '',
   externalLinksText: '',
+}
+
+const emptyAcademicDegree: DirectorAcademicDegree = {
+  title: '',
+  institution: '',
+  year: '',
+}
+
+const emptyWorkExperience: DirectorWorkExperience = {
+  position: '',
+  institution: '',
+  period: '',
+  description: '',
 }
 
 const profileSteps = [
@@ -68,10 +85,6 @@ const profileSteps = [
   },
 ]
 
-function toLines(values: string[]): string {
-  return values.join('\n')
-}
-
 function parseLines(value: string): string[] {
   return value
     .split(/\r?\n/)
@@ -79,14 +92,34 @@ function parseLines(value: string): string[] {
     .filter(Boolean)
 }
 
+function toLines(values: string[]): string {
+  return values.join('\n')
+}
+
 function toProfileDraft(
   values: DirectorProfileFormValues,
+  specializations: string[],
+  academicDegrees: DirectorAcademicDegree[],
+  workExperience: DirectorWorkExperience[],
 ): DirectorProfileDraft {
   return {
     summary: values.summary.trim(),
-    specializations: parseLines(values.specializationsText),
-    academicDegrees: parseLines(values.academicDegreesText),
-    workExperience: parseLines(values.workExperienceText),
+    specializations: specializations.map((item) => item.trim()).filter(Boolean),
+    academicDegrees: academicDegrees
+      .filter((item) => item.title.trim() && item.institution.trim())
+      .map((item) => ({
+        title: item.title.trim(),
+        institution: item.institution.trim(),
+        year: item.year.trim(),
+      })),
+    workExperience: workExperience
+      .filter((item) => item.position.trim() && item.institution.trim())
+      .map((item) => ({
+        position: item.position.trim(),
+        institution: item.institution.trim(),
+        period: item.period.trim(),
+        description: item.description.trim(),
+      })),
     externalLinks: parseLines(values.externalLinksText),
   }
 }
@@ -94,17 +127,49 @@ function toProfileDraft(
 function toFormValues(profile: DirectorProfile): DirectorProfileFormValues {
   return {
     summary: profile.summary,
-    specializationsText: toLines(profile.specializations),
-    academicDegreesText: toLines(profile.academicDegrees),
-    workExperienceText: toLines(profile.workExperience),
     externalLinksText: toLines(profile.externalLinks),
   }
 }
 
+function hasPartialAcademicDegree(entries: DirectorAcademicDegree[]): boolean {
+  return entries.some((item) => {
+    const hasValue = item.title.trim() || item.institution.trim() || item.year.trim()
+    return Boolean(
+      hasValue && (!item.title.trim() || !item.institution.trim()),
+    )
+  })
+}
+
+function hasPartialWorkExperience(entries: DirectorWorkExperience[]): boolean {
+  return entries.some((item) => {
+    const hasValue =
+      item.position.trim() ||
+      item.institution.trim() ||
+      item.period.trim() ||
+      item.description.trim()
+    return Boolean(
+      hasValue && (!item.position.trim() || !item.institution.trim()),
+    )
+  })
+}
+
 function firstIncompleteStep(profile: DirectorProfile | null): number {
   if (!profile || profile.summary.trim().length < 10) return 0
-  if (!profile.specializations.length || !profile.academicDegrees.length) return 1
-  if (!profile.workExperience.length) return 2
+  if (
+    !profile.specializations.some((item) => item.trim()) ||
+    !profile.academicDegrees.some(
+      (item) => item.title.trim() && item.institution.trim(),
+    )
+  ) {
+    return 1
+  }
+  if (
+    !profile.workExperience.some(
+      (item) => item.position.trim() && item.institution.trim(),
+    )
+  ) {
+    return 2
+  }
   return 3
 }
 
@@ -129,18 +194,30 @@ function downloadBlob(blob: Blob, fileName: string): void {
 }
 
 const validationLabels = {
+  DRAFT: 'Solicitud sin enviar',
   PENDING: 'Pendiente de validación',
   APPROVED: 'Validada',
   REJECTED: 'Requiere cambios',
 } as const
 
 export function DirectorProfilePage({
+  user,
   directorName,
   onBack,
+  onNavigate,
   onLogout,
 }: DirectorProfilePageProps) {
+  const isApplication = user.role === 'STUDENT'
+  const currentPath = isApplication
+    ? '/perfil/ascender-director'
+    : '/director/profile'
   const [profile, setProfile] = useState<DirectorProfile | null>(null)
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [specializations, setSpecializations] = useState<string[]>([''])
+  const [academicDegrees, setAcademicDegrees] =
+    useState<DirectorAcademicDegree[]>([{ ...emptyAcademicDegree }])
+  const [workExperience, setWorkExperience] =
+    useState<DirectorWorkExperience[]>([{ ...emptyWorkExperience }])
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [activeStep, setActiveStep] = useState(0)
   const [maxStep, setMaxStep] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
@@ -167,7 +244,22 @@ export function DirectorProfilePage({
       .then((result) => {
         if (!active) return
         setProfile(result)
-        if (result) form.reset(toFormValues(result))
+        if (result) {
+          form.reset(toFormValues(result))
+          setSpecializations(
+            result.specializations.length ? result.specializations : [''],
+          )
+          setAcademicDegrees(
+            result.academicDegrees.length
+              ? result.academicDegrees
+              : [{ ...emptyAcademicDegree }],
+          )
+          setWorkExperience(
+            result.workExperience.length
+              ? result.workExperience
+              : [{ ...emptyWorkExperience }],
+          )
+        }
         const startStep = firstIncompleteStep(result)
         setActiveStep(startStep)
         setMaxStep(startStep)
@@ -194,23 +286,38 @@ export function DirectorProfilePage({
     if (activeStep === 0 && !(await form.trigger('summary'))) return
 
     if (activeStep === 1) {
-      const values = form.getValues()
-      if (!parseLines(values.specializationsText).length) {
+      if (!specializations.some((item) => item.trim())) {
         setStepError('Agrega al menos un área de especialización.')
         return
       }
-      if (!parseLines(values.academicDegreesText).length) {
+      if (hasPartialAcademicDegree(academicDegrees)) {
+        setStepError('Completa el título y la institución o elimina el campo.')
+        return
+      }
+      if (
+        !academicDegrees.some(
+          (item) => item.title.trim() && item.institution.trim(),
+        )
+      ) {
         setStepError('Agrega al menos un título académico.')
         return
       }
     }
 
     if (activeStep === 2) {
-      if (!parseLines(form.getValues('workExperienceText')).length) {
+      if (hasPartialWorkExperience(workExperience)) {
+        setStepError('Completa el cargo y la institución o elimina el campo.')
+        return
+      }
+      if (
+        !workExperience.some(
+          (item) => item.position.trim() && item.institution.trim(),
+        )
+      ) {
         setStepError('Agrega al menos una experiencia laboral.')
         return
       }
-      if (!(await form.trigger('externalLinksText'))) return
+      if (!isApplication && !(await form.trigger('externalLinksText'))) return
     }
 
     const nextStep = Math.min(activeStep + 1, profileSteps.length - 1)
@@ -225,29 +332,78 @@ export function DirectorProfilePage({
     setActiveStep(step)
   }
 
-  const selectDocument = (file: File | null) => {
-    setSelectedFile(file)
+  const updateSpecialization = (index: number, value: string) => {
+    setSpecializations((current) =>
+      current.map((item, row) => (row === index ? value : item)),
+    )
+  }
+
+  const updateAcademicDegree = (
+    index: number,
+    field: keyof DirectorAcademicDegree,
+    value: string,
+  ) => {
+    setAcademicDegrees((current) =>
+      current.map((item, row) =>
+        row === index ? { ...item, [field]: value } : item,
+      ),
+    )
+  }
+
+  const updateExperience = (
+    index: number,
+    field: keyof DirectorWorkExperience,
+    value: string,
+  ) => {
+    setWorkExperience((current) =>
+      current.map((item, row) =>
+        row === index ? { ...item, [field]: value } : item,
+      ),
+    )
+  }
+
+  const selectDocuments = (files: FileList | null) => {
+    const selected = Array.from(files ?? [])
+    setSelectedFiles(selected)
     setErrorMessage('')
     setSuccessMessage('')
-    if (!file) return
-    if (file.size > 10 * 1024 * 1024) {
-      setErrorMessage('El documento no puede superar 10 MB.')
-      return
-    }
-    if (
-      file.type !== 'application/pdf' ||
-      !file.name.toLowerCase().endsWith('.pdf')
-    ) {
-      setErrorMessage('Selecciona un archivo PDF válido.')
+    if (!selected.length) return
+    const invalidFile = selected.find(
+      (file) =>
+        file.size > 10 * 1024 * 1024 ||
+        file.type !== 'application/pdf' ||
+        !file.name.toLowerCase().endsWith('.pdf'),
+    )
+    if (invalidFile) {
+      setErrorMessage(
+        'Selecciona documentos PDF válidos de máximo 10 MB cada uno.',
+      )
     }
   }
 
   const submitProfile = form.handleSubmit(async (values) => {
-    const draft = toProfileDraft(values)
+    const draft = toProfileDraft(
+      values,
+      specializations,
+      academicDegrees,
+      workExperience,
+    )
+    if (hasPartialAcademicDegree(academicDegrees)) {
+      setActiveStep(1)
+      setMaxStep((current) => Math.max(current, 1))
+      setStepError('Completa el título y la institución o elimina el campo.')
+      return
+    }
     if (!draft.specializations.length || !draft.academicDegrees.length) {
       setActiveStep(1)
       setMaxStep((current) => Math.max(current, 1))
       setStepError('Completa tus áreas de especialización y títulos académicos.')
+      return
+    }
+    if (hasPartialWorkExperience(workExperience)) {
+      setActiveStep(2)
+      setMaxStep((current) => Math.max(current, 2))
+      setStepError('Completa el cargo y la institución o elimina el campo.')
       return
     }
     if (!draft.workExperience.length) {
@@ -257,12 +413,24 @@ export function DirectorProfilePage({
       return
     }
     if (
-      selectedFile &&
-      (selectedFile.size > 10 * 1024 * 1024 ||
-        selectedFile.type !== 'application/pdf' ||
-        !selectedFile.name.toLowerCase().endsWith('.pdf'))
+      selectedFiles.some(
+        (file) =>
+          file.size > 10 * 1024 * 1024 ||
+          file.type !== 'application/pdf' ||
+          !file.name.toLowerCase().endsWith('.pdf'),
+      )
     ) {
-      setErrorMessage('Selecciona un archivo PDF válido de máximo 10 MB.')
+      setErrorMessage(
+        'Selecciona documentos PDF válidos de máximo 10 MB cada uno.',
+      )
+      return
+    }
+    if (
+      isApplication &&
+      !selectedFiles.length &&
+      !profile?.documents.length
+    ) {
+      setErrorMessage('Adjunta al menos un documento de respaldo.')
       return
     }
 
@@ -284,25 +452,47 @@ export function DirectorProfilePage({
       return
     }
 
-    if (selectedFile) {
+    if (selectedFiles.length) {
       try {
-        const updatedProfile =
-          await directorProfileApi.uploadDocument(selectedFile)
-        setProfile(updatedProfile)
-        setSelectedFile(null)
+        for (const file of selectedFiles) {
+          const updatedProfile =
+            await directorProfileApi.uploadDocument(file)
+          savedProfile = updatedProfile
+          setProfile(updatedProfile)
+          setSelectedFiles((current) =>
+            current.filter((selected) => selected !== file),
+          )
+        }
         setFileInputKey((current) => current + 1)
       } catch (error) {
         setErrorMessage(
-          `La hoja se guardó, pero no se pudo adjuntar el documento. ${getApiErrorMessage(error, 'Inténtalo nuevamente.')}`,
+          `La información se guardó, pero no se pudieron adjuntar todos los documentos. ${getApiErrorMessage(error, 'Inténtalo nuevamente.')}`,
         )
         setIsSaving(false)
         return
       }
     }
 
-    setSuccessMessage(
-      'Tu hoja de vida fue enviada. El administrador de tu institución la revisará.',
-    )
+    if (isApplication) {
+      try {
+        const submittedProfile =
+          await directorProfileApi.submitApplication()
+        setProfile(submittedProfile)
+        setSuccessMessage(
+          'Tu solicitud fue enviada al administrador de tu universidad.',
+        )
+      } catch (error) {
+        setErrorMessage(
+          getApiErrorMessage(error, 'No se pudo enviar la solicitud.'),
+        )
+        setIsSaving(false)
+        return
+      }
+    } else {
+      setSuccessMessage(
+        'Tu hoja de vida fue enviada. El administrador de tu institución la revisará.',
+      )
+    }
     setIsSaving(false)
   }, (errors) => {
     if (errors.summary) {
@@ -336,19 +526,32 @@ export function DirectorProfilePage({
 
   if (isLoading) {
     return (
-      <main className="university-admin profile-admin profile-wizard-page">
-        <p className="profile-loading" role="status">
-          Preparando tu espacio profesional…
-        </p>
-      </main>
+      <UserLayout
+        currentPath={currentPath}
+        user={user}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      >
+        <main className="profile-wizard-page">
+          <p className="profile-loading" role="status">
+            Preparando tu espacio profesional…
+          </p>
+        </main>
+      </UserLayout>
     )
   }
 
   const StepIcon = profileSteps[activeStep].icon
 
   return (
-    <main className="university-admin profile-admin profile-wizard-page">
-      <header className="university-admin-header profile-wizard-header">
+    <UserLayout
+      currentPath={currentPath}
+      user={user}
+      onNavigate={onNavigate}
+      onLogout={onLogout}
+    >
+    <main className="profile-wizard-page">
+      <header className="page-header profile-wizard-header">
         <div>
           <button
             className="profile-back-link"
@@ -356,23 +559,23 @@ export function DirectorProfilePage({
             onClick={onBack}
           >
             <ArrowLeft size={16} aria-hidden="true" />
-            Volver a mi inicio
+            {isApplication ? 'Volver a mi perfil' : 'Volver a explorar'}
           </button>
-          <p className="eyebrow">Espacio profesional · {directorName}</p>
-          <h1>Tu hoja de vida, paso a paso</h1>
-          <p>
-            Organiza tu trayectoria y envíala al administrador de tu institución
-            para validación.
+          <p className="eyebrow">
+            {isApplication ? 'Solicitud de ascenso' : `Espacio profesional · ${directorName}`}
           </p>
+          <h1>
+            {isApplication
+              ? 'Solicita ser director/a'
+              : 'Tu hoja de vida, paso a paso'}
+          </h1>
+          {!isApplication && (
+            <p>
+              Organiza tu trayectoria y envíala al administrador de tu
+              institución para validación.
+            </p>
+          )}
         </div>
-        <button
-          className="button button-quiet"
-          type="button"
-          onClick={() => void onLogout()}
-        >
-          <LogOut size={16} aria-hidden="true" />
-          Cerrar sesión
-        </button>
       </header>
 
       <NotificationModal
@@ -397,7 +600,9 @@ export function DirectorProfilePage({
             <span className="section-eyebrow">Estado de tu perfil</span>
             <strong>{validationLabels[profile.validationStatus]}</strong>
             <p>
-              {profile.validationStatus === 'PENDING'
+              {profile.validationStatus === 'DRAFT'
+                ? 'Completa los pasos y envía tu solicitud.'
+                : profile.validationStatus === 'PENDING'
                 ? 'Tu información está en la cola de revisión de tu institución.'
                 : profile.validationStatus === 'APPROVED'
                   ? 'Tu perfil profesional fue validado.'
@@ -415,7 +620,9 @@ export function DirectorProfilePage({
       <section className="profile-wizard-card">
         <div className="profile-stepper-heading">
           <div>
-            <span className="section-eyebrow">Tu progreso</span>
+            <span className="section-eyebrow">
+              {isApplication ? 'Pasos de la solicitud' : 'Tu progreso'}
+            </span>
             <h2>Paso {activeStep + 1} de {profileSteps.length}</h2>
           </div>
           <span className="profile-step-count">
@@ -432,7 +639,7 @@ export function DirectorProfilePage({
         >
           <span style={{ width: `${((activeStep + 1) / profileSteps.length) * 100}%` }} />
         </div>
-        <ol className="profile-step-list">
+        {!isApplication && <ol className="profile-step-list">
           {profileSteps.map(({ title, icon: Icon }, index) => (
             <li
               className={[
@@ -461,7 +668,7 @@ export function DirectorProfilePage({
               </button>
             </li>
           ))}
-        </ol>
+        </ol>}
 
         <form className="profile-step-form" onSubmit={submitProfile} noValidate>
           <m.section
@@ -472,18 +679,30 @@ export function DirectorProfilePage({
             transition={{ duration: 0.22 }}
             aria-labelledby="profile-step-title"
           >
-              <div className="profile-step-intro">
-                <span className="profile-step-large-icon">
-                  <StepIcon size={22} aria-hidden="true" />
-                </span>
-                <div>
-                  <span className="section-eyebrow">
-                    Paso {activeStep + 1}
+              <div
+                className={
+                  isApplication
+                    ? 'profile-step-intro profile-application-step-intro'
+                    : 'profile-step-intro'
+                }
+              >
+                {!isApplication && (
+                  <span className="profile-step-large-icon">
+                    <StepIcon size={22} aria-hidden="true" />
                   </span>
+                )}
+                <div>
+                  {!isApplication && (
+                    <span className="section-eyebrow">
+                      Paso {activeStep + 1}
+                    </span>
+                  )}
                   <h2 id="profile-step-title">
                     {profileSteps[activeStep].title}
                   </h2>
-                  <p>{profileSteps[activeStep].description}</p>
+                  {!isApplication && (
+                    <p>{profileSteps[activeStep].description}</p>
+                  )}
                 </div>
               </div>
 
@@ -491,14 +710,20 @@ export function DirectorProfilePage({
                 <div className="profile-step-fields">
                   <label className="field">
                     <span className="field-label">Resumen profesional</span>
-                    <span className="field-hint">
-                      Describe tu trayectoria, fortalezas y el aporte que
-                      puedes brindar a un proyecto.
-                    </span>
+                    {!isApplication && (
+                      <span className="field-hint">
+                        Describe tu trayectoria, fortalezas y el aporte que
+                        puedes brindar a un proyecto.
+                      </span>
+                    )}
                     <textarea
                       rows={7}
                       maxLength={3000}
-                      placeholder="Soy profesional en… Mi experiencia se enfoca en…"
+                      placeholder={
+                        isApplication
+                          ? 'Escribe tu resumen profesional'
+                          : 'Soy profesional en… Mi experiencia se enfoca en…'
+                      }
                       {...form.register('summary')}
                       aria-invalid={Boolean(form.formState.errors.summary)}
                     />
@@ -511,115 +736,320 @@ export function DirectorProfilePage({
                       </span>
                     )}
                   </label>
-                  <div className="profile-tip">
-                    <Sparkles size={17} aria-hidden="true" />
-                    <p>
-                      Consejo: empieza con tu especialidad y destaca el tipo de
-                      proyectos en los que te gustaría participar.
-                    </p>
-                  </div>
+                  {!isApplication && (
+                    <div className="profile-tip">
+                      <Sparkles size={17} aria-hidden="true" />
+                      <p>
+                        Consejo: empieza con tu especialidad y destaca el tipo
+                        de proyectos en los que te gustaría participar.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
               {activeStep === 1 && (
-                <div className="profile-step-fields profile-fields-grid">
-                  <label className="field">
-                    <span className="field-label">Áreas de especialización</span>
-                    <span className="field-hint">
-                      Escribe una especialidad por línea.
-                    </span>
-                    <textarea
-                      rows={6}
-                      placeholder={'Investigación educativa\nGestión de proyectos'}
-                      {...form.register('specializationsText')}
-                    />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Títulos académicos</span>
-                    <span className="field-hint">
-                      Incluye título, institución y año si lo deseas.
-                    </span>
-                    <textarea
-                      rows={6}
-                      placeholder={'Doctorado en ... · Universidad · 2022\nMaestría en ...'}
-                      {...form.register('academicDegreesText')}
-                    />
-                  </label>
+                <div className="profile-step-fields profile-repeat-sections">
+                  <section className="profile-repeat-section">
+                    <div className="profile-repeat-heading">
+                      <h3>Áreas de especialización</h3>
+                      <button
+                        className="profile-repeat-add"
+                        type="button"
+                        onClick={() =>
+                          setSpecializations((current) => [...current, ''])
+                        }
+                      >
+                        <Plus size={16} aria-hidden="true" />
+                        Añadir área
+                      </button>
+                    </div>
+                    <div className="profile-repeat-list">
+                      {specializations.map((item, index) => (
+                        <div
+                          className="profile-repeat-row profile-area-row"
+                          key={index}
+                        >
+                          <label className="field">
+                            <span className="field-label">
+                              Área {index + 1}
+                            </span>
+                            <input
+                              value={item}
+                              onChange={(event) =>
+                                updateSpecialization(
+                                  index,
+                                  event.currentTarget.value,
+                                )
+                              }
+                              aria-label={`Área de especialización ${index + 1}`}
+                            />
+                          </label>
+                          {specializations.length > 1 && (
+                            <button
+                              className="profile-repeat-remove"
+                              type="button"
+                              aria-label={`Eliminar área ${index + 1}`}
+                              onClick={() =>
+                                setSpecializations((current) =>
+                                  current.filter((_, row) => row !== index),
+                                )
+                              }
+                            >
+                              <Trash2 size={16} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="profile-repeat-section">
+                    <div className="profile-repeat-heading">
+                      <h3>Títulos académicos</h3>
+                      <button
+                        className="profile-repeat-add"
+                        type="button"
+                        onClick={() =>
+                          setAcademicDegrees((current) => [
+                            ...current,
+                            { ...emptyAcademicDegree },
+                          ])
+                        }
+                      >
+                        <Plus size={16} aria-hidden="true" />
+                        Añadir título
+                      </button>
+                    </div>
+                    <div className="profile-repeat-list">
+                      {academicDegrees.map((item, index) => (
+                        <div
+                          className="profile-repeat-row profile-degree-row"
+                          key={index}
+                        >
+                          <label className="field">
+                            <span className="field-label">Título</span>
+                            <input
+                              value={item.title}
+                              onChange={(event) =>
+                                updateAcademicDegree(
+                                  index,
+                                  'title',
+                                  event.currentTarget.value,
+                                )
+                              }
+                            />
+                          </label>
+                          <label className="field">
+                            <span className="field-label">Institución</span>
+                            <input
+                              value={item.institution}
+                              onChange={(event) =>
+                                updateAcademicDegree(
+                                  index,
+                                  'institution',
+                                  event.currentTarget.value,
+                                )
+                              }
+                            />
+                          </label>
+                          <label className="field">
+                            <span className="field-label">Año</span>
+                            <input
+                              value={item.year}
+                              onChange={(event) =>
+                                updateAcademicDegree(
+                                  index,
+                                  'year',
+                                  event.currentTarget.value,
+                                )
+                              }
+                            />
+                          </label>
+                          {academicDegrees.length > 1 && (
+                            <button
+                              className="profile-repeat-remove"
+                              type="button"
+                              aria-label={`Eliminar título ${index + 1}`}
+                              onClick={() =>
+                                setAcademicDegrees((current) =>
+                                  current.filter((_, row) => row !== index),
+                                )
+                              }
+                            >
+                              <Trash2 size={16} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
                 </div>
               )}
 
               {activeStep === 2 && (
-                <div className="profile-step-fields profile-fields-grid">
-                  <label className="field">
-                    <span className="field-label">Experiencia laboral</span>
-                    <span className="field-hint">
-                      Una experiencia por línea; puedes agregar tantas como
-                      necesites.
-                    </span>
-                    <textarea
-                      rows={6}
-                      placeholder={'Cargo · Institución · Periodo · Aporte'}
-                      {...form.register('workExperienceText')}
-                    />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">
-                      Enlaces a perfiles profesionales
-                      <span className="field-hint"> · Opcional</span>
-                    </span>
-                    <span className="field-hint">
-                      Añade un enlace HTTP o HTTPS por línea.
-                    </span>
-                    <textarea
-                      rows={6}
-                      placeholder={'https://www.linkedin.com/in/tu-perfil'}
-                      {...form.register('externalLinksText')}
-                    />
-                    {form.formState.errors.externalLinksText && (
-                      <span className="field-error">
-                        {form.formState.errors.externalLinksText.message}
+                <div className="profile-step-fields profile-repeat-sections">
+                  <section className="profile-repeat-section">
+                    <div className="profile-repeat-heading">
+                      <h3>Experiencia laboral</h3>
+                      <button
+                        className="profile-repeat-add"
+                        type="button"
+                        onClick={() =>
+                          setWorkExperience((current) => [
+                            ...current,
+                            { ...emptyWorkExperience },
+                          ])
+                        }
+                      >
+                        <Plus size={16} aria-hidden="true" />
+                        Añadir experiencia
+                      </button>
+                    </div>
+                    <div className="profile-repeat-list">
+                      {workExperience.map((item, index) => (
+                        <div
+                          className="profile-repeat-row profile-experience-row"
+                          key={index}
+                        >
+                          <label className="field">
+                            <span className="field-label">Cargo</span>
+                            <input
+                              value={item.position}
+                              onChange={(event) =>
+                                updateExperience(
+                                  index,
+                                  'position',
+                                  event.currentTarget.value,
+                                )
+                              }
+                            />
+                          </label>
+                          <label className="field">
+                            <span className="field-label">Institución</span>
+                            <input
+                              value={item.institution}
+                              onChange={(event) =>
+                                updateExperience(
+                                  index,
+                                  'institution',
+                                  event.currentTarget.value,
+                                )
+                              }
+                            />
+                          </label>
+                          <label className="field">
+                            <span className="field-label">Periodo</span>
+                            <input
+                              value={item.period}
+                              onChange={(event) =>
+                                updateExperience(
+                                  index,
+                                  'period',
+                                  event.currentTarget.value,
+                                )
+                              }
+                            />
+                          </label>
+                          <label className="field">
+                            <span className="field-label">Descripción</span>
+                            <textarea
+                              rows={2}
+                              value={item.description}
+                              onChange={(event) =>
+                                updateExperience(
+                                  index,
+                                  'description',
+                                  event.currentTarget.value,
+                                )
+                              }
+                            />
+                          </label>
+                          {workExperience.length > 1 && (
+                            <button
+                              className="profile-repeat-remove"
+                              type="button"
+                              aria-label={`Eliminar experiencia ${index + 1}`}
+                              onClick={() =>
+                                setWorkExperience((current) =>
+                                  current.filter((_, row) => row !== index),
+                                )
+                              }
+                            >
+                              <Trash2 size={16} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                  {!isApplication && (
+                    <label className="field">
+                      <span className="field-label">
+                        Enlaces profesionales · Opcional
                       </span>
-                    )}
-                  </label>
+                      <textarea
+                        rows={3}
+                        placeholder="https://www.linkedin.com/in/tu-perfil"
+                        {...form.register('externalLinksText')}
+                      />
+                      {form.formState.errors.externalLinksText && (
+                        <span className="field-error">
+                          {form.formState.errors.externalLinksText.message}
+                        </span>
+                      )}
+                    </label>
+                  )}
                 </div>
               )}
 
               {activeStep === 3 && (
                 <div className="profile-step-fields profile-submit-step">
-                  <div className="profile-submit-summary">
-                    <span className="profile-submit-summary-icon">
-                      <BadgeCheck size={20} aria-hidden="true" />
-                    </span>
-                    <div>
-                      <strong>Tu información profesional está lista para revisión</strong>
-                      <p>
-                        Puedes adjuntar respaldos en PDF. Este paso es opcional;
-                        al enviar, el administrador recibirá tu perfil.
-                      </p>
+                  {!isApplication && (
+                    <div className="profile-submit-summary">
+                      <span className="profile-submit-summary-icon">
+                        <BadgeCheck size={20} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <strong>
+                          Tu información profesional está lista para revisión
+                        </strong>
+                        <p>
+                          Puedes adjuntar respaldos en PDF antes de enviar tu
+                          perfil.
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   <label className="profile-file-picker">
                     <span className="profile-file-icon">
                       <Upload size={19} aria-hidden="true" />
                     </span>
                     <span>
-                      <strong>Adjunta un documento de respaldo</strong>
-                      <small>Solo PDF · máximo 10 MB</small>
-                      {selectedFile && (
+                      <strong>
+                        {isApplication
+                          ? 'Sube tus certificados'
+                          : 'Adjunta documentos de respaldo'}
+                      </strong>
+                      <small>PDF · máximo 10 MB cada uno</small>
+                      {selectedFiles.length > 0 && (
                         <small className="profile-selected-file">
-                          {selectedFile.name} · {formatBytes(selectedFile.size)}
+                          {selectedFiles.length === 1
+                            ? `${selectedFiles[0].name} · ${formatBytes(selectedFiles[0].size)}`
+                            : `${selectedFiles.length} documentos seleccionados`}
                         </small>
                       )}
                     </span>
                     <span className="button button-outline profile-file-button">
-                      Elegir PDF
+                      Elegir archivos
                     </span>
                     <input
                       key={fileInputKey}
                       type="file"
                       accept="application/pdf,.pdf"
+                      multiple
                       onChange={(event) =>
-                        selectDocument(event.currentTarget.files?.[0] ?? null)
+                        selectDocuments(event.currentTarget.files)
                       }
                     />
                   </label>
@@ -656,14 +1086,16 @@ export function DirectorProfilePage({
                       </ul>
                     </div>
                   )}
-                  <div className="profile-submit-note">
-                    <LinkIcon size={16} aria-hidden="true" />
-                    <span>
-                      {profile
-                        ? 'Al guardar cambios, la revisión se reinicia y el perfil vuelve a quedar pendiente.'
-                        : 'Al enviar, tu perfil quedará pendiente hasta que lo revise tu institución.'}
-                    </span>
-                  </div>
+                  {!isApplication && (
+                    <div className="profile-submit-note">
+                      <LinkIcon size={16} aria-hidden="true" />
+                      <span>
+                        {profile
+                          ? 'Al guardar cambios, la revisión se reinicia y el perfil vuelve a quedar pendiente.'
+                          : 'Al enviar, tu perfil quedará pendiente hasta que lo revise tu institución.'}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -702,7 +1134,9 @@ export function DirectorProfilePage({
                 <Send size={16} aria-hidden="true" />
                 {isSaving
                   ? 'Enviando…'
-                  : profile
+                  : isApplication
+                    ? 'Enviar petición'
+                    : profile
                     ? 'Guardar y enviar a revisión'
                     : 'Enviar a validación'}
               </button>
@@ -711,5 +1145,6 @@ export function DirectorProfilePage({
         </form>
       </section>
     </main>
+    </UserLayout>
   )
 }

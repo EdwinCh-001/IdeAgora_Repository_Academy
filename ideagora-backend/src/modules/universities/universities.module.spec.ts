@@ -1,6 +1,8 @@
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { EmailOutboxPayloadCrypto } from '../email/email-outbox-payload-crypto.js';
+import { EmailOutboxService } from '../email/email-outbox.service.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { UniversitiesController } from './presentation/universities.controller.js';
 import { UniversitiesModule } from './universities.module.js';
@@ -18,6 +20,10 @@ describe('UniversitiesModule', () => {
         ],
       })
         .overrideProvider(PrismaService)
+        .useValue({})
+        .overrideProvider(EmailOutboxService)
+        .useValue({})
+        .overrideProvider(EmailOutboxPayloadCrypto)
         .useValue({})
         .compile();
 

@@ -8,16 +8,13 @@ import {
   type DirectorProfileReviewFormValues,
 } from '../schemas/director-profile-schema'
 import type { DirectorReviewProfile } from '../types/director-profile'
-import {
-  AdminWorkspace,
-  type AdminWorkspaceLink,
-} from '../../../shared/ui/admin-workspace'
+import { AdminWorkspace } from '../../../shared/ui/admin-workspace'
 import { NotificationModal } from '../../../shared/ui/notification-modal'
 
 interface DirectorProfileReviewPageProps {
-  onBack: () => void
+  administratorName: string
   onLogout: () => Promise<void>
-  onManageUsers: () => void
+  onNavigate: (path: string) => void
 }
 
 function formatBytes(bytes: number): string {
@@ -39,9 +36,9 @@ const initialReviewValues: DirectorProfileReviewFormValues = {
 }
 
 export function DirectorProfileReviewPage({
-  onBack,
+  administratorName,
   onLogout,
-  onManageUsers,
+  onNavigate,
 }: DirectorProfileReviewPageProps) {
   const [profiles, setProfiles] = useState<DirectorReviewProfile[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -61,16 +58,6 @@ export function DirectorProfileReviewPage({
   })
   const selectedProfile =
     profiles.find(({ id }) => id === selectedId) ?? null
-  const workspaceLinks: AdminWorkspaceLink[] = [
-    {
-      id: 'academic-structure',
-      label: 'Estructura académica',
-      onClick: onBack,
-    },
-    { id: 'director-review', label: 'Validar directores', active: true },
-    { id: 'users', label: 'Usuarios', onClick: onManageUsers },
-  ]
-
   const reload = async () => {
     try {
       const result = await directorProfileReviewApi.list()
@@ -140,7 +127,9 @@ export function DirectorProfileReviewPage({
       form.reset(initialReviewValues)
       setSuccessMessage(
         values.decision === 'APPROVED'
-          ? 'Hoja de vida aprobada.'
+          ? selectedProfile.director.role === 'STUDENT'
+            ? 'Solicitud aprobada. La cuenta ahora tiene rol de director/a.'
+            : 'Hoja de vida aprobada.'
           : 'Hoja de vida rechazada. Se guardó la observación.',
       )
     } catch (error) {
@@ -178,23 +167,21 @@ export function DirectorProfileReviewPage({
   }
 
   return (
-    <AdminWorkspace roleLabel="Administrador local" links={workspaceLinks}>
+    <AdminWorkspace
+      role="ADMIN_LOCAL"
+      roleLabel="Administrador local"
+      activeSection="director-review"
+      userName={administratorName}
+      onNavigate={onNavigate}
+      onLogout={onLogout}
+    >
     <main className="university-admin profile-review-admin">
       <header className="university-admin-header">
         <div>
           <p className="eyebrow">Administración local</p>
-          <h1>Validación de directores</h1>
-          <p>Revisa las hojas de vida de tu universidad o sede.</p>
+          <h1>Validación de perfiles directivos</h1>
+          <p>Revisa las solicitudes de tu universidad o sede.</p>
         </div>
-        <nav className="admin-header-actions" aria-label="Navegación">
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => void onLogout()}
-          >
-            Cerrar sesión
-          </button>
-        </nav>
       </header>
 
       <NotificationModal
@@ -215,7 +202,7 @@ export function DirectorProfileReviewPage({
           {isLoading ? (
             <p role="status">Cargando perfiles…</p>
           ) : profiles.length === 0 ? (
-            <p>No hay hojas de vida pendientes de revisión.</p>
+            <p>No hay solicitudes pendientes de revisión.</p>
           ) : (
             <ul className="university-list">
               {profiles.map((profile) => (
@@ -231,6 +218,11 @@ export function DirectorProfileReviewPage({
                       {profile.director.firstName} {profile.director.lastName}
                     </span>
                     <small>{profile.director.email}</small>
+                    <small>
+                      {profile.director.role === 'STUDENT'
+                        ? 'Solicitud para ascender a director'
+                        : 'Perfil de director/a'}
+                    </small>
                     <small>
                       {profile.director.universityName ?? 'Universidad'}
                       {profile.director.campusName
@@ -248,10 +240,9 @@ export function DirectorProfileReviewPage({
           {!selectedProfile ? (
             <div className="academic-empty-panel">
               <p className="eyebrow">Revisión institucional</p>
-              <h2>Selecciona una hoja de vida</h2>
+              <h2>Selecciona una solicitud</h2>
               <p>
-                Revisa la información y los documentos antes de aprobar o
-                solicitar cambios.
+                Revisa la información y los documentos antes de decidir.
               </p>
             </div>
           ) : (
@@ -259,7 +250,9 @@ export function DirectorProfileReviewPage({
               <div className="university-panel-heading">
                 <div>
                   <p className="eyebrow">
-                    {selectedProfile.director.universityName ?? ''}
+                    {selectedProfile.director.role === 'STUDENT'
+                      ? 'Solicitud de ascenso a director'
+                      : selectedProfile.director.universityName ?? ''}
                   </p>
                   <h2>
                     {selectedProfile.director.firstName}{' '}
@@ -284,7 +277,12 @@ export function DirectorProfileReviewPage({
                 <h3>Títulos académicos</h3>
                 <ul>
                   {selectedProfile.academicDegrees.map((item, index) => (
-                    <li key={`${item}-${index}`}>{item}</li>
+                    <li key={`${item.title}-${index}`}>
+                      <strong>{item.title}</strong>
+                      <span>
+                        {[item.institution, item.year].filter(Boolean).join(' · ')}
+                      </span>
+                    </li>
                   ))}
                 </ul>
               </section>
@@ -292,7 +290,15 @@ export function DirectorProfileReviewPage({
                 <h3>Experiencia laboral</h3>
                 <ul>
                   {selectedProfile.workExperience.map((item, index) => (
-                    <li key={`${item}-${index}`}>{item}</li>
+                    <li key={`${item.position}-${index}`}>
+                      <strong>{item.position}</strong>
+                      <span>
+                        {[item.institution, item.period]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                      {item.description && <p>{item.description}</p>}
+                    </li>
                   ))}
                 </ul>
               </section>

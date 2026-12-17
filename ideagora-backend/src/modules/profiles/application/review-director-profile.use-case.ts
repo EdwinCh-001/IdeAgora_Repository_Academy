@@ -46,10 +46,19 @@ export class ReviewDirectorProfileUseCase {
       (!profile.summary.trim() ||
         profile.specializations.length === 0 ||
         profile.academicDegrees.length === 0 ||
-        profile.workExperience.length === 0)
+        profile.workExperience.length === 0 ||
+        (profile.director.role === 'STUDENT' &&
+          (profile.documents.length === 0 ||
+            profile.academicDegrees.some(
+              (degree) => !degree.title.trim() || !degree.institution.trim(),
+            ) ||
+            profile.workExperience.some(
+              (experience) =>
+                !experience.position.trim() || !experience.institution.trim(),
+            ))))
     ) {
       throw new BadRequestException(
-        'Para aprobar, el perfil debe incluir resumen, especializaciones, títulos y experiencia laboral.',
+        'Para aprobar, la solicitud debe incluir resumen, especializaciones, títulos, experiencia laboral y al menos un documento de respaldo.',
       );
     }
 

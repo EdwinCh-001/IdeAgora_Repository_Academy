@@ -1,0 +1,1 @@
+ALTER TYPE "validation_status" ADD VALUE IF NOT EXISTS 'DRAFT';

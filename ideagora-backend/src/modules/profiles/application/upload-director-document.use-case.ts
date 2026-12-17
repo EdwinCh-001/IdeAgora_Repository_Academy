@@ -21,9 +21,19 @@ export class UploadDirectorDocumentUseCase {
     actor: DirectorProfileActor,
     file: UploadedPdfFile | undefined,
   ) {
-    if (!(await this.repository.findForDirector(actor.id))) {
+    const currentProfile = await this.repository.findForDirector(actor.id);
+    if (!currentProfile) {
       throw new BadRequestException(
         'Guarda primero tu hoja de vida antes de adjuntar documentos.',
+      );
+    }
+    if (
+      actor.role === 'STUDENT' &&
+      currentProfile.validationStatus !== 'DRAFT' &&
+      currentProfile.validationStatus !== 'REJECTED'
+    ) {
+      throw new BadRequestException(
+        'Tu solicitud ya fue enviada y no se puede modificar mientras está en revisión.',
       );
     }
 

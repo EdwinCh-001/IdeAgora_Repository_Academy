@@ -8,6 +8,7 @@ import { ListPendingDirectorProfilesUseCase } from './application/list-pending-d
 import { ReviewDirectorProfileUseCase } from './application/review-director-profile.use-case.js';
 import { SaveDirectorProfileUseCase } from './application/save-director-profile.use-case.js';
 import { UploadDirectorDocumentUseCase } from './application/upload-director-document.use-case.js';
+import { SubmitDirectorApplicationUseCase } from './application/submit-director-application.use-case.js';
 import { DIRECTOR_PROFILE_REPOSITORY } from './domain/director-profile-repository.js';
 import { DirectorDocumentStorage } from './infrastructure/director-document.storage.js';
 import { PrismaDirectorProfileRepository } from './infrastructure/prisma-director-profile.repository.js';
@@ -23,6 +24,7 @@ import { RolesGuard } from '../../common/guards/roles.guard.js';
     GetDirectorProfileUseCase,
     SaveDirectorProfileUseCase,
     UploadDirectorDocumentUseCase,
+    SubmitDirectorApplicationUseCase,
     DownloadDirectorDocumentUseCase,
     ListPendingDirectorProfilesUseCase,
     ReviewDirectorProfileUseCase,

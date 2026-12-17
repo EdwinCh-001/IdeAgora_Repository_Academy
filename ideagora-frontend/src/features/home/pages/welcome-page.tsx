@@ -1,235 +1,160 @@
 import { m } from 'framer-motion'
 import {
-  ArrowDown,
   ArrowRight,
-  ArrowUpRight,
   BookOpenCheck,
   Compass,
   GraduationCap,
   Lightbulb,
   Network,
-  Search,
   Sparkles,
 } from 'lucide-react'
-import { AuroraBackground, FlowLines } from '../../../shared/ui/ambient-background'
+import type { AuthenticatedUser } from '../../auth/types/auth-types'
+import { PublicLayout } from '../../../shared/ui/public-layout'
+import heroImage from '../../../assets/hero-collaboration.jpg'
 
 interface WelcomePageProps {
   onNavigate: (path: string) => void
+  user?: AuthenticatedUser | null
+  onLogout?: () => Promise<void>
 }
 
-const services = [
+const benefits = [
   {
-    icon: Search,
-    title: 'Descubre proyectos',
+    icon: Compass,
+    title: 'Descubre',
     description:
-      'Explora iniciativas académicas y encuentra temas que conecten contigo.',
+      'Explora proyectos de distintas universidades y encuentra inspiración para tu propio trabajo.',
   },
   {
     icon: Network,
-    title: 'Conecta con tu comunidad',
+    title: 'Colabora',
     description:
-      'Acerca a estudiantes, docentes y universidades alrededor de nuevas ideas.',
+      'Invita coautores, recibe retroalimentación de directores y conecta con personas afines.',
   },
   {
     icon: BookOpenCheck,
-    title: 'Comparte conocimiento',
+    title: 'Publica',
     description:
-      'Da espacio a la investigación y a la colaboración universitaria.',
+      'Da visibilidad a tu investigación más allá del aula y comparte conocimiento con la comunidad.',
   },
 ]
 
-export function WelcomePage({ onNavigate }: WelcomePageProps) {
+export function WelcomePage({
+  onNavigate,
+  user,
+  onLogout,
+}: WelcomePageProps) {
+  const primaryTarget = user ? '/explorar' : '/registro'
+  const primaryLabel = user ? 'Explorar proyectos' : 'Únete y busca proyectos'
+
   return (
-    <main className="welcome-page">
-      <AuroraBackground />
-      <header className="site-header">
-        <a
-          className="brand brand-dark"
-          href="/"
-          aria-label="IdeAgora, inicio"
-          onClick={(event) => {
-            event.preventDefault()
-            onNavigate('/')
-          }}
-        >
-          <span className="brand-mark" aria-hidden="true">
-            i
-          </span>
-          <span>IdeAgora</span>
-        </a>
-
-        <nav className="welcome-navigation" aria-label="Navegación principal">
-          <a href="#about">Sobre nosotros</a>
-          <a href="#services">Servicios</a>
-          <button type="button" onClick={() => onNavigate('/projects')}>
-            Explorar
-          </button>
-        </nav>
-
-        <div className="welcome-header-actions">
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => onNavigate('/login')}
-          >
-            Iniciar sesión
-          </button>
-          <button
-            className="button button-primary"
-            type="button"
-            onClick={() => onNavigate('/register')}
-          >
-            Regístrate
-            <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        </div>
-      </header>
-
-      <section className="welcome-hero page-container">
-        <FlowLines />
+    <PublicLayout
+      currentPath="/"
+      onNavigate={onNavigate}
+      user={user}
+      onLogout={onLogout}
+    >
+      <section className="landing-hero page-container">
         <m.div
-          className="welcome-hero-copy"
+          className="landing-hero-copy"
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, ease: 'easeOut' }}
         >
-          <span className="welcome-kicker">
+          <span className="eyebrow-chip">
             <Sparkles size={15} aria-hidden="true" />
-            Una comunidad para ideas que mueven
+            Comunidad académica interuniversitaria
           </span>
           <h1>
-            La próxima gran idea empieza <span>en comunidad.</span>
+            Descubre, colabora e innova{' '}
+            <span>compartiendo proyectos académicos</span>
           </h1>
           <p>
-            Conecta con personas, proyectos y oportunidades que impulsan la
-            investigación universitaria.
+            Un espacio de colaboración académica para encontrar inspiración,
+            conectar con tus pares y hacer crecer tus ideas en un ecosistema
+            interuniversitario.
           </p>
-          <div className="welcome-hero-actions">
+          <div className="landing-hero-actions">
             <button
-              className="button button-primary"
+              className="button button-accent"
               type="button"
-              onClick={() => onNavigate('/register')}
+              onClick={() => onNavigate(primaryTarget)}
             >
-              Crear mi cuenta
+              {primaryLabel}
               <ArrowRight size={17} aria-hidden="true" />
             </button>
             <button
-              className="button button-outline"
+              className="button button-ghost"
               type="button"
-              onClick={() => onNavigate('/projects')}
+              onClick={() => onNavigate('/quienes-somos')}
             >
-              <Compass size={17} aria-hidden="true" />
-              Explorar proyectos
+              Conoce IdeAgora
             </button>
           </div>
-          <div className="welcome-proof">
-            <span className="proof-avatar proof-avatar-one">
+          <ul className="landing-hero-points">
+            <li>
               <GraduationCap size={16} aria-hidden="true" />
-            </span>
-            <span className="proof-avatar proof-avatar-two">
-              <Lightbulb size={15} aria-hidden="true" />
-            </span>
-            <span className="proof-avatar proof-avatar-three">
-              <Network size={15} aria-hidden="true" />
-            </span>
-            <p>Un espacio para aprender, proponer y colaborar.</p>
-          </div>
+              Proyectos de varias universidades
+            </li>
+            <li>
+              <Lightbulb size={16} aria-hidden="true" />
+              Ideas con acompañamiento académico
+            </li>
+          </ul>
         </m.div>
 
         <m.div
-          className="welcome-hero-art"
-          initial={{ opacity: 0, scale: 0.96, y: 14 }}
+          className="landing-hero-media"
+          initial={{ opacity: 0, scale: 0.97, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.65, delay: 0.1, ease: 'easeOut' }}
-          aria-label="Ilustración de colaboración académica"
-          role="img"
+          transition={{ duration: 0.6, delay: 0.1, ease: 'easeOut' }}
         >
-          <div className="hero-art-orbit hero-art-orbit-one" />
-          <div className="hero-art-orbit hero-art-orbit-two" />
-          <div className="hero-art-center">
-            <span className="hero-art-mark">i</span>
-            <span>Ideas en movimiento</span>
-          </div>
-          <div className="hero-float-card hero-float-card-top">
-            <span className="hero-card-icon hero-card-icon-orange">
-              <Lightbulb size={18} aria-hidden="true" />
-            </span>
-            <span>
-              <strong>Investiga</strong>
-              <small>Convierte preguntas en proyectos</small>
-            </span>
-          </div>
-          <div className="hero-float-card hero-float-card-bottom">
-            <span className="hero-card-icon hero-card-icon-blue">
+          <img
+            src={heroImage}
+            alt="Estudiantes colaborando alrededor de una mesa con computadoras y apuntes"
+          />
+          <div className="landing-media-badge">
+            <span className="landing-media-badge-icon">
               <Network size={18} aria-hidden="true" />
             </span>
             <span>
-              <strong>Colabora</strong>
-              <small>Encuentra personas afines</small>
+              <strong>Ideas en movimiento</strong>
+              <small>Colaboración entre universidades</small>
             </span>
-            <ArrowUpRight size={17} aria-hidden="true" />
           </div>
-          <span className="hero-art-spark hero-art-spark-one">✳</span>
-          <span className="hero-art-spark hero-art-spark-two">✦</span>
+          <span className="landing-media-dot landing-media-dot-one" />
+          <span className="landing-media-dot landing-media-dot-two" />
         </m.div>
-        <a className="welcome-scroll-link" href="#about">
-          Descubre IdeAgora
-          <ArrowDown size={15} aria-hidden="true" />
-        </a>
       </section>
 
-      <section className="welcome-about page-container" id="about">
-        <m.div
-          className="welcome-section-heading"
-          initial={{ opacity: 0, y: 14 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.35 }}
-          transition={{ duration: 0.45 }}
-        >
-          <span className="section-eyebrow">Sobre nosotros</span>
-          <h2>El conocimiento crece cuando se encuentra.</h2>
-          <p>
-            IdeAgora acerca a la comunidad universitaria para que las ideas
-            puedan convertirse en investigación, colaboración e impacto.
-          </p>
-        </m.div>
-        <div className="welcome-about-note">
-          <span className="about-note-icon">
-            <GraduationCap size={22} aria-hidden="true" />
-          </span>
-          <div>
-            <strong>Una comunidad académica abierta</strong>
-            <p>
-              Explora iniciativas publicadas y únete a una red que valora el
-              aprendizaje compartido.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="welcome-services" id="services">
+      <section className="landing-benefits" id="servicios">
         <div className="page-container">
-          <div className="welcome-section-heading welcome-services-heading">
-            <span className="section-eyebrow">Servicios</span>
-            <h2>Todo empieza con una buena conexión.</h2>
+          <m.div
+            className="section-heading section-heading-center"
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.35 }}
+            transition={{ duration: 0.45 }}
+          >
+            <span className="section-eyebrow">Por qué unirse</span>
+            <h2>El conocimiento crece cuando se comparte.</h2>
             <p>
-              Herramientas para descubrir oportunidades y dar forma a ideas
-              junto a tu comunidad.
+              IdeAgora reúne a estudiantes, docentes y universidades alrededor
+              de un mismo propósito: aprender y crear en comunidad.
             </p>
-          </div>
-          <div className="service-grid">
-            {services.map(({ icon: Icon, title, description }, index) => (
+          </m.div>
+          <div className="benefit-grid">
+            {benefits.map(({ icon: Icon, title, description }, index) => (
               <m.article
-                className="service-card"
+                className="benefit-card"
                 key={title}
                 initial={{ opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.3 }}
                 transition={{ duration: 0.4, delay: index * 0.08 }}
-                whileHover={{ y: -4 }}
               >
-                <span className={`service-icon service-icon-${index + 1}`}>
-                  <Icon size={20} aria-hidden="true" />
+                <span className="benefit-icon">
+                  <Icon size={21} aria-hidden="true" />
                 </span>
                 <h3>{title}</h3>
                 <p>{description}</p>
@@ -239,34 +164,60 @@ export function WelcomePage({ onNavigate }: WelcomePageProps) {
         </div>
       </section>
 
-      <section className="welcome-final-cta page-container">
-        <div>
-          <span className="section-eyebrow">Tu siguiente paso</span>
-          <h2>Tu próxima idea puede empezar hoy.</h2>
-          <p>Únete a IdeAgora y descubre lo que puedes crear en comunidad.</p>
+      <section className="landing-about page-container" id="por-que-unirse">
+        <div className="landing-about-copy">
+          <span className="section-eyebrow">Una comunidad abierta</span>
+          <h2>De la evaluación del aula a una red de conocimiento.</h2>
+          <p>
+            IdeAgora nace para que los proyectos académicos encuentren un
+            público más amplio, sumen colaboraciones y dejen huella más allá de
+            una calificación.
+          </p>
+          <button
+            className="text-link"
+            type="button"
+            onClick={() => onNavigate('/quienes-somos')}
+          >
+            Conoce nuestra misión
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
         </div>
-        <button
-          className="button button-primary"
-          type="button"
-          onClick={() => onNavigate('/register')}
-        >
-          Regístrate gratis
-          <ArrowRight size={17} aria-hidden="true" />
-        </button>
+        <div className="landing-about-facts">
+          <div className="fact-card">
+            <strong>01</strong>
+            <span>Un espacio común para todas las universidades.</span>
+          </div>
+          <div className="fact-card">
+            <strong>02</strong>
+            <span>Acompañamiento de directores y pares académicos.</span>
+          </div>
+          <div className="fact-card">
+            <strong>03</strong>
+            <span>Visibilidad real para tu trabajo de investigación.</span>
+          </div>
+        </div>
       </section>
 
-      <footer className="site-footer">
-        <a className="brand brand-dark" href="/" aria-label="IdeAgora, inicio">
-          <span className="brand-mark" aria-hidden="true">
-            i
-          </span>
-          <span>IdeAgora</span>
-        </a>
-        <span>Ideas que conectan. Conocimiento que transforma.</span>
-        <button type="button" onClick={() => onNavigate('/login')}>
-          Iniciar sesión
-        </button>
-      </footer>
-    </main>
+      <section className="landing-cta page-container">
+        <div className="landing-cta-card">
+          <div>
+            <span className="section-eyebrow">Tu siguiente paso</span>
+            <h2>Tu próxima idea puede empezar hoy.</h2>
+            <p>
+              Únete a IdeAgora y descubre lo que puedes crear junto a tu
+              comunidad académica.
+            </p>
+          </div>
+          <button
+            className="button button-primary"
+            type="button"
+            onClick={() => onNavigate(primaryTarget)}
+          >
+            {primaryLabel}
+            <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+    </PublicLayout>
   )
 }

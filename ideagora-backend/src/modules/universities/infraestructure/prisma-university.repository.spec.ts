@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../../prisma/prisma.service.js';
+import type { EmailOutboxService } from '../../email/email-outbox.service.js';
 import type { UniversityActor } from '../domain/university-repository.js';
 import { PrismaUniversityRepository } from './prisma-university.repository.js';
 
@@ -49,9 +50,13 @@ function createRepository(activeAdministrators: number) {
       findUnique: vi.fn().mockResolvedValue(record),
     },
   } as unknown as PrismaService;
+  const emailOutbox = {
+    enqueue: vi.fn().mockResolvedValue(undefined),
+    notify: vi.fn(),
+  } as unknown as EmailOutboxService;
 
   return {
-    repository: new PrismaUniversityRepository(prisma),
+    repository: new PrismaUniversityRepository(prisma, emailOutbox),
     transaction: transactionMock,
   };
 }

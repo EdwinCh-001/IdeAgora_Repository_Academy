@@ -11,14 +11,24 @@ const actor: DirectorProfileActor = {
   firstName: 'Ada',
   lastName: 'Lovelace',
   ipAddress: '127.0.0.1',
+  role: 'ADMIN_LOCAL',
 }
 
 const pendingProfile: DirectorReviewProfile = {
   id: 'profile-id',
   summary: 'Resumen profesional con experiencia académica.',
   specializations: ['Investigación'],
-  academicDegrees: ['Doctorado'],
-  workExperience: ['Directora de investigación'],
+  academicDegrees: [
+    { title: 'Doctorado', institution: 'Universidad', year: '' },
+  ],
+  workExperience: [
+    {
+      position: 'Directora de investigación',
+      institution: 'Universidad',
+      period: '',
+      description: '',
+    },
+  ],
   externalLinks: [],
   validationStatus: 'PENDING',
   rejectionReason: null,
@@ -31,6 +41,7 @@ const pendingProfile: DirectorReviewProfile = {
     email: 'grace@university.edu',
     universityName: 'Universidad',
     campusName: null,
+    role: 'DIRECTOR',
   },
 }
 
@@ -39,6 +50,7 @@ function createUseCase(profile: DirectorReviewProfile | null = pendingProfile) {
   const repository: DirectorProfileRepository = {
     findForDirector: vi.fn(),
     saveForDirector: vi.fn(),
+    submitApplication: vi.fn(),
     addDocument: vi.fn(),
     findDocumentForDirector: vi.fn(),
     listPendingForAdministrator: vi.fn(),
@@ -92,5 +104,18 @@ describe('ReviewDirectorProfileUseCase', () => {
         decision: 'APPROVED',
       }),
     )
+  })
+
+  it('requires a supporting document to approve a student application', async () => {
+    const application = {
+      ...pendingProfile,
+      director: { ...pendingProfile.director, role: 'STUDENT' as const },
+    }
+    const { useCase, reviewProfile } = createUseCase(application)
+
+    await expect(
+      useCase.execute(actor, 'profile-id', 'APPROVED'),
+    ).rejects.toBeInstanceOf(BadRequestException)
+    expect(reviewProfile).not.toHaveBeenCalled()
   })
 })

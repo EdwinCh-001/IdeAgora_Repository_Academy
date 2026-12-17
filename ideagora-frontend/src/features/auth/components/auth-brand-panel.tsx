@@ -1,4 +1,6 @@
 import { m } from 'framer-motion'
+import authStudents from '../../../assets/auth-students.jpg'
+import { BrandLogo } from '../../../shared/ui/brand'
 
 interface AuthBrandPanelProps {
   eyebrow: string
@@ -20,17 +22,22 @@ export function AuthBrandPanel({
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.42, ease: 'easeOut' }}
     >
-      <div className="auth-aside-visual" aria-hidden="true" />
-      <div className="brand">
-        <span className="brand-mark" aria-hidden="true">i</span>
-        <span>IdeAgora</span>
+      <img
+        className="auth-aside-photo"
+        src={authStudents}
+        alt=""
+        aria-hidden="true"
+      />
+      <div className="auth-aside-overlay" aria-hidden="true" />
+      <div className="auth-aside-content">
+        <BrandLogo variant="light" />
+        <div className="aside-copy">
+          <p className="aside-eyebrow">{eyebrow}</p>
+          <h1>{title}</h1>
+          <p>{description}</p>
+        </div>
+        <p className="aside-footer">{footer}</p>
       </div>
-      <div className="aside-copy">
-        <p className="aside-eyebrow">{eyebrow}</p>
-        <h1>{title}</h1>
-        <p>{description}</p>
-      </div>
-      <p className="aside-footer">{footer}</p>
     </m.aside>
   )
 }

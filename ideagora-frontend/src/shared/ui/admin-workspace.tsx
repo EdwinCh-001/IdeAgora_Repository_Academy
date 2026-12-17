@@ -1,83 +1,280 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   BookOpenCheck,
   Building2,
   ClipboardCheck,
+  Flag,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  UserRound,
   UsersRound,
+  X,
   type LucideIcon,
 } from 'lucide-react'
+import { NotificationBell } from '../../features/notifications/components/notification-bell'
+import { BrandLogo } from './brand'
+
+export type AdminWorkspaceRole = 'ADMIN_GLOBAL' | 'ADMIN_LOCAL'
 
 export type AdminWorkspaceSection =
+  | 'dashboard'
   | 'universities'
   | 'academic-structure'
   | 'director-review'
+  | 'reports'
   | 'users'
+  | 'profile'
 
-export interface AdminWorkspaceLink {
+interface AdminWorkspaceLink {
   id: AdminWorkspaceSection
   label: string
-  active?: boolean
-  onClick?: () => void
+  path: string
+  icon: LucideIcon
 }
 
 interface AdminWorkspaceProps {
+  role: AdminWorkspaceRole
   roleLabel: string
-  links: AdminWorkspaceLink[]
+  activeSection: AdminWorkspaceSection
   children: ReactNode
+  userName?: string
+  onNavigate: (path: string) => void
+  onLogout?: () => Promise<void>
 }
 
-const sectionIcons: Record<AdminWorkspaceSection, LucideIcon> = {
-  universities: Building2,
-  'academic-structure': BookOpenCheck,
-  'director-review': ClipboardCheck,
-  users: UsersRound,
+function navLinks(role: AdminWorkspaceRole): AdminWorkspaceLink[] {
+  const management: AdminWorkspaceLink[] =
+    role === 'ADMIN_GLOBAL'
+      ? [
+          {
+            id: 'universities',
+            label: 'Universidades',
+            path: '/admin/global',
+            icon: Building2,
+          },
+        ]
+      : [
+          {
+            id: 'academic-structure',
+            label: 'Estructura académica',
+            path: '/admin/university',
+            icon: BookOpenCheck,
+          },
+          {
+            id: 'director-review',
+            label: 'Validar directores',
+            path: '/admin/director-reviews',
+            icon: ClipboardCheck,
+          },
+        ]
+
+  return [
+    {
+      id: 'dashboard',
+      label: 'Panel de indicadores',
+      path: '/admin/dashboard',
+      icon: LayoutDashboard,
+    },
+    ...management,
+    {
+      id: 'reports',
+      label: 'Denuncias y moderación',
+      path: '/admin/reports',
+      icon: Flag,
+    },
+    {
+      id: 'users',
+      label: 'Usuarios',
+      path: '/admin/users',
+      icon: UsersRound,
+    },
+  ]
+}
+
+function initials(name?: string): string {
+  if (!name) return 'AD'
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0))
+      .join('')
+      .toUpperCase() || 'AD'
+  )
 }
 
 export function AdminWorkspace({
+  role,
   roleLabel,
-  links,
+  activeSection,
   children,
+  userName,
+  onNavigate,
+  onLogout,
 }: AdminWorkspaceProps) {
+  const [isCollapsed, setIsCollapsed] = useState(false)
+  const [isMobileOpen, setIsMobileOpen] = useState(false)
+  const links = navLinks(role)
+
   return (
-    <div className="admin-workspace">
+    <div
+      className={[
+        'admin-workspace',
+        isCollapsed ? 'is-collapsed' : '',
+        isMobileOpen ? 'is-mobile-open' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <button
+        className="admin-sidebar-scrim"
+        type="button"
+        aria-label="Cerrar menú de administración"
+        onClick={() => setIsMobileOpen(false)}
+      />
       <aside className="admin-sidebar">
-        <a className="admin-brand" href="/" aria-label="IdeAgora">
-          <span className="admin-brand-mark" aria-hidden="true">i</span>
-          <span>IdeAgora</span>
-        </a>
-        <div className="admin-sidebar-profile">
-          <span className="admin-sidebar-overline">ÁREA DE TRABAJO</span>
-          <strong>Administración</strong>
-          <span>{roleLabel}</span>
+        <div className="admin-sidebar-head">
+          <a className="admin-brand" href="/" aria-label="IdeAgora">
+            <BrandLogo compact={isCollapsed} />
+          </a>
+          <button
+            className="admin-sidebar-toggle"
+            type="button"
+            aria-label={isCollapsed ? 'Expandir menú' : 'Colapsar menú'}
+            onClick={() => setIsCollapsed((collapsed) => !collapsed)}
+          >
+            {isCollapsed ? (
+              <PanelLeftOpen size={18} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose size={18} aria-hidden="true" />
+            )}
+          </button>
+          <button
+            className="admin-sidebar-close"
+            type="button"
+            aria-label="Cerrar menú"
+            onClick={() => setIsMobileOpen(false)}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         </div>
+
+        <div className="admin-sidebar-profile">
+          <span className="avatar admin-avatar" aria-hidden="true">
+            {initials(userName)}
+          </span>
+          <div className="admin-sidebar-profile-copy">
+            <strong>{userName ?? 'Administración'}</strong>
+            <span>{roleLabel}</span>
+          </div>
+        </div>
+
         <nav className="admin-sidebar-nav" aria-label="Panel de administración">
-          <span className="admin-sidebar-overline">GESTIÓN</span>
-          {links.map(({ id, label, active = false, onClick }) => {
-            const Icon = sectionIcons[id]
+          <span className="admin-sidebar-overline">Gestión</span>
+          {links.map(({ id, label, path, icon: Icon }) => {
+            const active = activeSection === id
             return (
               <button
                 className={`admin-sidebar-link${active ? ' is-active' : ''}`}
                 type="button"
                 key={id}
+                title={isCollapsed ? label : undefined}
                 aria-current={active ? 'page' : undefined}
-                disabled={!onClick}
-                onClick={onClick}
+                onClick={() => {
+                  setIsMobileOpen(false)
+                  onNavigate(path)
+                }}
               >
-                <Icon size={18} aria-hidden="true" />
+                <Icon size={19} aria-hidden="true" />
                 <span>{label}</span>
               </button>
             )
           })}
+          <span className="admin-sidebar-overline">Cuenta</span>
+          <button
+            className={`admin-sidebar-link${activeSection === 'profile' ? ' is-active' : ''}`}
+            type="button"
+            title={isCollapsed ? 'Mi perfil' : undefined}
+            aria-current={activeSection === 'profile' ? 'page' : undefined}
+            onClick={() => {
+              setIsMobileOpen(false)
+              onNavigate('/perfil')
+            }}
+          >
+            <UserRound size={19} aria-hidden="true" />
+            <span>Mi perfil</span>
+          </button>
         </nav>
+
         <div className="admin-sidebar-footer">
-          <span className="admin-security-mark" aria-hidden="true">✓</span>
-          <span>
-            <strong>Espacio seguro</strong>
-            <small>Actividad institucional</small>
+          {onLogout && (
+            <button
+              className="admin-logout"
+              type="button"
+              onClick={() => void onLogout()}
+            >
+              <LogOut size={18} aria-hidden="true" />
+              <span>Cerrar sesión</span>
+            </button>
+          )}
+          <span className="admin-security-note">
+            <span aria-hidden="true">✓</span>
+            <span>Espacio institucional seguro</span>
           </span>
         </div>
       </aside>
-      <div className="admin-workspace-content">{children}</div>
+
+      <div className="admin-workspace-content">
+        <header className="admin-topbar">
+          <button
+            className="admin-mobile-toggle"
+            type="button"
+            aria-label="Abrir menú de administración"
+            onClick={() => setIsMobileOpen(true)}
+          >
+            <Menu size={21} aria-hidden="true" />
+          </button>
+          <div className="admin-topbar-title">
+            <strong>Panel administrativo</strong>
+            <span>{roleLabel}</span>
+          </div>
+          <div className="admin-topbar-actions">
+            <button
+              className="admin-icon-button"
+              type="button"
+              aria-label="Ir al panel de indicadores"
+              title="Panel de indicadores"
+              onClick={() => onNavigate('/admin/dashboard')}
+            >
+              <LayoutDashboard size={19} aria-hidden="true" />
+            </button>
+            <NotificationBell
+              buttonClassName="admin-icon-button"
+              onNavigate={onNavigate}
+            />
+            <button
+              className="admin-topbar-user"
+              type="button"
+              aria-label="Ir a mi perfil"
+              title="Mi perfil"
+              onClick={() => onNavigate('/perfil')}
+            >
+              <span className="avatar avatar-sm" aria-hidden="true">
+                {initials(userName)}
+              </span>
+              <span className="admin-topbar-user-copy">
+                <strong>{userName ?? 'Administración'}</strong>
+                <small>{roleLabel}</small>
+              </span>
+            </button>
+          </div>
+        </header>
+        <div className="admin-content">{children}</div>
+      </div>
     </div>
   )
 }

@@ -3,7 +3,6 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
-  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import type {
@@ -11,7 +10,6 @@ import type {
   ManagedUser,
   UserManagementActor,
   UserManagementRepository,
-  UserStatusEmailSender,
 } from '../domain/user-management-repository.js';
 import type { PasswordHasher } from '../../authentication/domain/authentication-repository.js';
 
@@ -93,17 +91,3 @@ export function requireAccountStatus(
   }
 }
 
-export async function sendStatusNotification(
-  sender: UserStatusEmailSender,
-  input: Parameters<UserStatusEmailSender['sendStatusChangeEmail']>[0],
-  actionLabel: string,
-): Promise<void> {
-  try {
-    await sender.sendStatusChangeEmail(input);
-  } catch (error) {
-    throw new ServiceUnavailableException(
-      `La cuenta se ${actionLabel}, pero no se pudo entregar el correo de notificación. Verifica el servicio SMTP.`,
-      { cause: error },
-    );
-  }
-}

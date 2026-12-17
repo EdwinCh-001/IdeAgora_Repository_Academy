@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ideagora
+      POSTGRES_PASSWORD: ideagora
+      POSTGRES_DB: ideagora
+    volumes:
+      - ideagora_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ideagora -d ideagora"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./ideagora-backend
+    env_file:
+      - path: ./ideagora-backend/.env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://ideagora:ideagora@db:5432/ideagora?schema=public
+      FRONTEND_URL: http://localhost:5173
+      COOKIE_SAME_SITE: lax
+      COOKIE_SECURE: "false"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ideagora_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  ideagora_pgdata:
+  ideagora_uploads:

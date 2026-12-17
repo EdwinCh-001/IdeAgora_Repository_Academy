@@ -1,22 +1,25 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
+import { ArrowRight } from 'lucide-react'
 import { getApiErrorMessage } from '../../../shared/api/api-client'
 import { authApi } from '../api/auth-api'
 import {
   acceptAdminInvitationSchema,
   type AcceptAdminInvitationFormValues,
 } from '../schemas/accept-admin-invitation-schema'
-import { AuthBrandPanel } from '../components/auth-brand-panel'
+import { AuthLayout } from '../components/auth-layout'
 import { NotificationModal } from '../../../shared/ui/notification-modal'
 import { PasswordField } from '../components/password-field'
 
 interface AcceptAdminInvitationPageProps {
   token: string
+  onNavigate: (path: string) => void
 }
 
 export function AcceptAdminInvitationPage({
   token,
+  onNavigate,
 }: AcceptAdminInvitationPageProps) {
   const [message, setMessage] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
@@ -43,22 +46,31 @@ export function AcceptAdminInvitationPage({
   })
 
   return (
-    <main className="auth-shell">
-      <AuthBrandPanel
-        eyebrow="Representación institucional"
-        title="Tu universidad cuenta contigo."
-        description="Acepta la invitación y configura una contraseña segura."
-      />
+    <AuthLayout
+      currentPath="/iniciar-sesion"
+      onNavigate={onNavigate}
+      eyebrow="Representación institucional"
+      title="Tu universidad cuenta contigo."
+      description="Acepta la invitación y configura una contraseña segura."
+    >
       <section className="auth-main">
         <div className="auth-card">
           {message ? (
             <>
+              <div className="status-icon status-icon-success" aria-hidden="true">
+                ✓
+              </div>
               <p className="eyebrow">Invitación aceptada</p>
               <h2>Ya puedes iniciar sesión</h2>
               <p className="card-intro">{message}</p>
-              <a className="button button-primary" href="/login">
+              <button
+                className="button button-primary button-block"
+                type="button"
+                onClick={() => onNavigate('/iniciar-sesion')}
+              >
                 Ir a iniciar sesión
-              </a>
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
             </>
           ) : (
             <>
@@ -82,11 +94,13 @@ export function AcceptAdminInvitationPage({
                 />
                 <div className="button-row">
                   <button
-                    className="button button-primary"
+                    className="button button-primary button-block"
                     type="submit"
                     disabled={isLoading}
                   >
-                    {isLoading ? 'Guardando…' : 'Aceptar e ingresar contraseña'}
+                    {isLoading
+                      ? 'Guardando…'
+                      : 'Aceptar e ingresar contraseña'}
                   </button>
                 </div>
               </form>
@@ -98,6 +112,6 @@ export function AcceptAdminInvitationPage({
         errorMessage={errorMessage}
         onClose={() => setErrorMessage('')}
       />
-    </main>
+    </AuthLayout>
   )
 }

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
   DIRECTOR_PROFILE_REPOSITORY,
   type DirectorProfileActor,
@@ -13,7 +13,18 @@ export class SaveDirectorProfileUseCase {
     private readonly repository: DirectorProfileRepository,
   ) {}
 
-  execute(actor: DirectorProfileActor, draft: DirectorProfileDraft) {
+  async execute(actor: DirectorProfileActor, draft: DirectorProfileDraft) {
+    if (actor.role === 'STUDENT') {
+      const current = await this.repository.findForDirector(actor.id);
+      if (
+        current?.validationStatus === 'PENDING' ||
+        current?.validationStatus === 'APPROVED'
+      ) {
+        throw new BadRequestException(
+          'Tu solicitud ya fue enviada y no se puede modificar mientras está en revisión.',
+        );
+      }
+    }
     return this.repository.saveForDirector(actor, draft);
   }
 }

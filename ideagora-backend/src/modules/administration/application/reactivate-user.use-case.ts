@@ -5,15 +5,12 @@ import {
 } from '../../authentication/domain/authentication-repository.js';
 import {
   USER_MANAGEMENT_REPOSITORY,
-  USER_STATUS_EMAIL_SENDER,
   type UserManagementActor,
   type UserManagementRepository,
-  type UserStatusEmailSender,
 } from '../domain/user-management-repository.js';
 import {
   requireAccountStatus,
   requireConfirmedTarget,
-  sendStatusNotification,
 } from './user-management.util.js';
 
 export interface ReactivateUserInput {
@@ -29,8 +26,6 @@ export class ReactivateUserUseCase {
     private readonly repository: UserManagementRepository,
     @Inject(PASSWORD_HASHER)
     private readonly passwordHasher: PasswordHasher,
-    @Inject(USER_STATUS_EMAIL_SENDER)
-    private readonly emailSender: UserStatusEmailSender,
   ) {}
 
   async execute(
@@ -60,18 +55,6 @@ export class ReactivateUserUseCase {
       );
     }
 
-    await sendStatusNotification(
-      this.emailSender,
-      {
-        email: reactivated.email,
-        firstName: reactivated.firstName,
-        status: 'ACTIVE',
-        reason: input.reason.trim(),
-        endsAt: null,
-        actorName: `${actor.firstName} ${actor.lastName}`,
-      },
-      'reactivó',
-    );
     return reactivated;
   }
 }

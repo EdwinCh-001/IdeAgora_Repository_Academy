@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PrismaModule } from '../../prisma/prisma.module.js';
+import { EmailModule } from '../email/email.module.js';
 import {
   AUTHENTICATION_REPOSITORY,
   PASSWORD_HASHER,
-  VERIFICATION_EMAIL_SENDER,
 } from './domain/authentication-repository.js';
+import { ForgotPasswordUseCase } from './application/forgot-password.use-case.js';
+import { ResetPasswordUseCase } from './application/reset-password.use-case.js';
 import { GetRegistrationOptionsUseCase } from './application/get-registration-options.use-case.js';
 import { LoginUserUseCase } from './application/login-user.use-case.js';
 import { LogoutSessionUseCase } from './application/logout-session.use-case.js';
@@ -17,12 +19,12 @@ import { VerifyEmailUseCase } from './application/verify-email.use-case.js';
 import { AcceptAdminInvitationUseCase } from './application/accept-admin-invitation.use-case.js';
 import { BcryptPasswordHasher } from './infraestructure/bcrypt-password-hasher.js';
 import { PrismaAuthenticationRepository } from './infraestructure/prisma-authentication.repository.js';
-import { SmtpVerificationEmailSender } from './infraestructure/smtp-verification-email.sender.js';
 import { AuthenticationController } from './presentation/authentication.controller.js';
 
 @Module({
   imports: [
     PrismaModule,
+    EmailModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -48,20 +50,17 @@ import { AuthenticationController } from './presentation/authentication.controll
     ResendVerificationEmailUseCase,
     VerifyEmailUseCase,
     AcceptAdminInvitationUseCase,
-    SmtpVerificationEmailSender,
+    ForgotPasswordUseCase,
+    ResetPasswordUseCase,
     {
       provide: AUTHENTICATION_REPOSITORY,
       useClass: PrismaAuthenticationRepository,
     },
     { provide: PASSWORD_HASHER, useClass: BcryptPasswordHasher },
-    {
-      provide: VERIFICATION_EMAIL_SENDER,
-      useExisting: SmtpVerificationEmailSender,
-    },
   ],
   exports: [
     JwtModule,
-    SmtpVerificationEmailSender,
+    EmailModule,
     AUTHENTICATION_REPOSITORY,
     PASSWORD_HASHER,
   ],

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
+import { Search } from 'lucide-react'
 import { getApiErrorMessage } from '../../../shared/api/api-client'
 import { userManagementApi } from '../api/user-management-api'
 import {
@@ -8,17 +9,14 @@ import {
   type UserManagementActionValues,
 } from '../schemas/user-management-schema'
 import type { ManagedUser, UserRole } from '../types/managed-user'
-import {
-  AdminWorkspace,
-  type AdminWorkspaceLink,
-} from '../../../shared/ui/admin-workspace'
+import { AdminWorkspace } from '../../../shared/ui/admin-workspace'
 import { NotificationModal } from '../../../shared/ui/notification-modal'
 
 interface UserManagementPageProps {
   role: UserRole
-  onBack: () => void
+  userName: string
   onLogout: () => Promise<void>
-  onReviewDirectors?: () => void
+  onNavigate: (path: string) => void
 }
 
 const initialValues: UserManagementActionValues = {
@@ -50,6 +48,10 @@ function formatDate(value: string | null): string {
   }).format(new Date(value))
 }
 
+function userInitials(user: ManagedUser): string {
+  return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase()
+}
+
 function toLocalDateTimeInput(value: Date): string {
   const localDate = new Date(value.getTime() - value.getTimezoneOffset() * 60_000)
   return localDate.toISOString().slice(0, 16)
@@ -57,12 +59,17 @@ function toLocalDateTimeInput(value: Date): string {
 
 export function UserManagementPage({
   role,
-  onBack,
+  userName,
   onLogout,
-  onReviewDirectors,
+  onNavigate,
 }: UserManagementPageProps) {
   const [users, setUsers] = useState<ManagedUser[]>([])
   const [selectedUser, setSelectedUser] = useState<ManagedUser | null>(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [roleFilter, setRoleFilter] = useState<UserRole | ''>('')
+  const [statusFilter, setStatusFilter] = useState<
+    ManagedUser['status'] | ''
+  >('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
@@ -168,33 +175,26 @@ export function UserManagementPage({
   })
 
   const isGlobalAdmin = role === 'ADMIN_GLOBAL'
-  const workspaceLinks: AdminWorkspaceLink[] = isGlobalAdmin
-    ? [
-        { id: 'universities', label: 'Universidades', onClick: onBack },
-        { id: 'users', label: 'Usuarios', active: true },
-      ]
-    : [
-        {
-          id: 'academic-structure',
-          label: 'Estructura académica',
-          onClick: onBack,
-        },
-        ...(onReviewDirectors
-          ? [
-              {
-                id: 'director-review' as const,
-                label: 'Validar directores',
-                onClick: onReviewDirectors,
-              },
-            ]
-          : []),
-        { id: 'users', label: 'Usuarios', active: true },
-      ]
-
+  const filteredUsers = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase()
+    return users.filter((user) => {
+      const matchesTerm =
+        !term ||
+        `${user.firstName} ${user.lastName}`.toLowerCase().includes(term) ||
+        user.email.toLowerCase().includes(term)
+      const matchesRole = !roleFilter || user.role === roleFilter
+      const matchesStatus = !statusFilter || user.status === statusFilter
+      return matchesTerm && matchesRole && matchesStatus
+    })
+  }, [roleFilter, searchTerm, statusFilter, users])
   return (
     <AdminWorkspace
+      role={isGlobalAdmin ? 'ADMIN_GLOBAL' : 'ADMIN_LOCAL'}
       roleLabel={isGlobalAdmin ? 'Administrador global' : 'Administrador local'}
-      links={workspaceLinks}
+      activeSection="users"
+      userName={userName}
+      onNavigate={onNavigate}
+      onLogout={onLogout}
     >
     <main className="university-admin user-management-admin">
       <header className="university-admin-header">
@@ -209,15 +209,6 @@ export function UserManagementPage({
               : 'Consulta y gestiona las cuentas de tu institución.'}
           </p>
         </div>
-        <nav className="admin-header-actions" aria-label="Navegación">
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => void onLogout()}
-          >
-            Cerrar sesión
-          </button>
-        </nav>
       </header>
 
       <NotificationModal
@@ -229,69 +220,143 @@ export function UserManagementPage({
         }}
       />
 
-      <section className="university-panel managed-users-panel">
-        <div className="university-panel-heading">
-          <h2>Cuentas administrables</h2>
-          <span>{users.length} cuentas</span>
+      <section className="admin-card managed-users-panel">
+        <div className="admin-card-heading">
+          <div>
+            <h2>Cuentas administrables</h2>
+          </div>
+          <span className="count-pill">{filteredUsers.length} resultados</span>
+        </div>
+        <div className="admin-toolbar">
+          <label className="search-field">
+            <Search size={17} aria-hidden="true" />
+            <span className="visually-hidden">Buscar usuarios</span>
+            <input
+              type="search"
+              placeholder="Buscar por nombre o correo"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+          </label>
+          <label className="compact-field">
+            <span className="visually-hidden">Filtrar por rol</span>
+            <select
+              value={roleFilter}
+              onChange={(event) =>
+                setRoleFilter(event.target.value as UserRole | '')
+              }
+            >
+              <option value="">Todos los roles</option>
+              <option value="STUDENT">Estudiantes</option>
+              <option value="DIRECTOR">Directores</option>
+              <option value="ADMIN_LOCAL">Administradores locales</option>
+              <option value="ADMIN_GLOBAL">Administradores globales</option>
+            </select>
+          </label>
+          <label className="compact-field">
+            <span className="visually-hidden">Filtrar por estado</span>
+            <select
+              value={statusFilter}
+              onChange={(event) =>
+                setStatusFilter(event.target.value as ManagedUser['status'] | '')
+              }
+            >
+              <option value="">Todos los estados</option>
+              <option value="ACTIVE">Activas</option>
+              <option value="SUSPENDED">Suspendidas</option>
+              <option value="PENDING_VERIFICATION">Pendientes</option>
+            </select>
+          </label>
         </div>
         {isLoading ? (
-          <p role="status">Cargando cuentas…</p>
+          <p className="empty-state" role="status">
+            Cargando cuentas…
+          </p>
         ) : users.length === 0 ? (
-          <p>No hay cuentas disponibles para gestionar.</p>
+          <p className="empty-state">
+            No hay cuentas disponibles para gestionar.
+          </p>
+        ) : filteredUsers.length === 0 ? (
+          <div className="empty-state">
+            <strong>No encontramos cuentas con esos filtros.</strong>
+            <span>Prueba con otro nombre, rol o estado.</span>
+          </div>
         ) : (
-          <div className="managed-user-list">
-            {users.map((user) => {
-              const fullName = `${user.firstName} ${user.lastName}`
-              const canManage =
-                user.status === 'ACTIVE' || user.status === 'SUSPENDED'
-              return (
-                <article className="managed-user-card" key={user.id}>
-                  <div className="managed-user-details">
-                    <h3>{fullName}</h3>
-                    <p>{user.email}</p>
-                    <div className="managed-user-meta">
-                      <span>{roleLabels[user.role]}</span>
-                      {user.universityName && (
-                        <span>{user.universityName}</span>
-                      )}
-                      <span
-                        className={`status-pill ${
-                          user.status === 'ACTIVE'
-                            ? 'is-active'
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Rol</th>
+                  <th scope="col">Universidad</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.map((user) => {
+                  const fullName = `${user.firstName} ${user.lastName}`
+                  const canManage =
+                    user.status === 'ACTIVE' || user.status === 'SUSPENDED'
+                  return (
+                    <tr key={user.id}>
+                      <td>
+                        <div className="table-user">
+                          <span className="avatar" aria-hidden="true">
+                            {userInitials(user)}
+                          </span>
+                          <span>
+                            <strong>{fullName}</strong>
+                            <small>{user.email}</small>
+                            {user.suspension && (
+                              <small className="table-user-note">
+                                Motivo: {user.suspension.reason} · Finaliza:{' '}
+                                {formatDate(user.suspension.endsAt)}
+                              </small>
+                            )}
+                          </span>
+                        </div>
+                      </td>
+                      <td>{roleLabels[user.role]}</td>
+                      <td>{user.universityName ?? '—'}</td>
+                      <td>
+                        <span
+                          className={`status-badge ${
+                            user.status === 'ACTIVE'
+                              ? 'is-active'
+                              : user.status === 'SUSPENDED'
+                                ? 'is-suspended'
+                                : 'is-pending'
+                          }`}
+                        >
+                          {statusLabels[user.status]}
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          className={
+                            user.status === 'ACTIVE'
+                              ? 'table-action is-danger'
+                              : 'table-action'
+                          }
+                          type="button"
+                          disabled={!canManage}
+                          onClick={() => beginAction(user)}
+                        >
+                          {user.status === 'ACTIVE'
+                            ? 'Suspender'
                             : user.status === 'SUSPENDED'
-                              ? 'is-inactive'
-                              : 'is-pending'
-                        }`}
-                      >
-                        {statusLabels[user.status]}
-                      </span>
-                    </div>
-                    {user.suspension && (
-                      <p className="managed-user-suspension">
-                        Motivo: {user.suspension.reason} · Finaliza:{' '}
-                        {formatDate(user.suspension.endsAt)}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    className={
-                      user.status === 'ACTIVE'
-                        ? 'button button-danger'
-                        : 'button button-primary'
-                    }
-                    type="button"
-                    disabled={!canManage}
-                    onClick={() => beginAction(user)}
-                  >
-                    {user.status === 'ACTIVE'
-                      ? 'Suspender'
-                      : user.status === 'SUSPENDED'
-                        ? 'Reactivar'
-                        : 'No disponible'}
-                  </button>
-                </article>
-              )
-            })}
+                              ? 'Reactivar'
+                              : 'No disponible'}
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </section>

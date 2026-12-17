@@ -11,6 +11,7 @@ import type {
 } from '../domain/user-management-repository.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { expireTimedUserSuspension } from '../../../common/users/expire-timed-user-suspension.js';
+import { EmailOutboxService } from '../../email/email-outbox.service.js';
 
 const managedUserSelect = {
   id: true,
@@ -56,7 +57,10 @@ interface ManagerRecord {
 export class PrismaUserManagementRepository
   implements UserManagementRepository
 {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly emailOutbox: EmailOutboxService,
+  ) {}
 
   async findAdministrator(id: string) {
     const administrator = await this.prisma.users.findFirst({
@@ -141,7 +145,7 @@ export class PrismaUserManagementRepository
     endsAt: Date | null;
     now: Date;
   }): Promise<ManagedUser | null> {
-    return this.prisma.$transaction(async (transaction) => {
+    const suspended = await this.prisma.$transaction(async (transaction) => {
       const manager = await this.findManagerInTransaction(
         transaction,
         input.actor.id,
@@ -201,12 +205,25 @@ export class PrismaUserManagementRepository
           role: target.role,
         },
       });
+      await this.emailOutbox.enqueue(transaction, {
+        kind: 'user-status',
+        email: target.email,
+        firstName: target.first_name,
+        status: 'SUSPENDED',
+        reason: input.reason,
+        endsAt: input.endsAt?.toISOString() ?? null,
+        actorName: `${input.actor.firstName} ${input.actor.lastName}`,
+      }, input.targetId);
       return {
         ...this.mapUser(target),
-        status: 'SUSPENDED',
+        status: 'SUSPENDED' as const,
         suspension: { reason: input.reason, endsAt: input.endsAt },
       };
     });
+    if (suspended) {
+      this.emailOutbox.notify();
+    }
+    return suspended;
   }
 
   async reactivateUser(input: {
@@ -215,7 +232,7 @@ export class PrismaUserManagementRepository
     reason: string;
     now: Date;
   }): Promise<ManagedUser | null> {
-    return this.prisma.$transaction(async (transaction) => {
+    const reactivated = await this.prisma.$transaction(async (transaction) => {
       const manager = await this.findManagerInTransaction(
         transaction,
         input.actor.id,
@@ -268,12 +285,25 @@ export class PrismaUserManagementRepository
           role: target.role,
         },
       });
+      await this.emailOutbox.enqueue(transaction, {
+        kind: 'user-status',
+        email: target.email,
+        firstName: target.first_name,
+        status: 'ACTIVE',
+        reason: input.reason,
+        endsAt: null,
+        actorName: `${input.actor.firstName} ${input.actor.lastName}`,
+      }, input.targetId);
       return {
         ...this.mapUser(target),
-        status: 'ACTIVE',
+        status: 'ACTIVE' as const,
         suspension: null,
       };
     });
+    if (reactivated) {
+      this.emailOutbox.notify();
+    }
+    return reactivated;
   }
 
   private async findManager(

@@ -32,6 +32,13 @@ export const directorProfileApi = {
     return response.data
   },
 
+  async submitApplication(): Promise<DirectorProfile> {
+    const response = await apiClient.post<DirectorProfile>(
+      '/profiles/me/submit',
+    )
+    return response.data
+  },
+
   async downloadDocument(documentId: string): Promise<Blob> {
     const response = await apiClient.get<Blob>(
       `/profiles/me/documents/${documentId}`,

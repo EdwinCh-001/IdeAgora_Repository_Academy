@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../../../prisma/prisma.service.js';
+import type { EmailOutboxService } from '../../email/email-outbox.service.js';
 import { PrismaUserManagementRepository } from './prisma-user-management.repository.js';
 
 function createRepository(
@@ -18,8 +19,12 @@ function createRepository(
       findMany,
     },
   } as unknown as PrismaService;
+  const emailOutbox = {
+    enqueue: vi.fn().mockResolvedValue(undefined),
+    notify: vi.fn(),
+  } as unknown as EmailOutboxService;
   return {
-    repository: new PrismaUserManagementRepository(prisma),
+    repository: new PrismaUserManagementRepository(prisma, emailOutbox),
     findMany,
   };
 }

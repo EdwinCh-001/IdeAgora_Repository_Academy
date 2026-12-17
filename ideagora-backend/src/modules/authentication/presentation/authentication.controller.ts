@@ -17,8 +17,12 @@ import { RefreshSessionUseCase } from '../application/refresh-session.use-case.j
 import { RegisterUserUseCase } from '../application/register-user.use-case.js';
 import { ResendVerificationEmailUseCase } from '../application/resend-verification-email.use-case.js';
 import { VerifyEmailUseCase } from '../application/verify-email.use-case.js';
+import { ForgotPasswordUseCase } from '../application/forgot-password.use-case.js';
+import { ResetPasswordUseCase } from '../application/reset-password.use-case.js';
 import { RegisterUserDto } from './dto/register-user.dto.js';
 import { RegistrationOptionsQueryDto } from './dto/registration-options-query.dto.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import {
   ResendVerificationEmailDto,
   VerifyEmailDto,
@@ -40,6 +44,8 @@ export class AuthenticationController {
     private readonly resendVerificationEmail: ResendVerificationEmailUseCase,
     private readonly verifyEmail: VerifyEmailUseCase,
     private readonly acceptAdminInvitation: AcceptAdminInvitationUseCase,
+    private readonly forgotPassword: ForgotPasswordUseCase,
+    private readonly resetPassword: ResetPasswordUseCase,
   ) {}
 
   @Post('login')
@@ -119,6 +125,18 @@ export class AuthenticationController {
     return this.resendVerificationEmail.execute(body.email);
   }
 
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  forgot(@Body() body: ForgotPasswordDto) {
+    return this.forgotPassword.execute(body.email);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  reset(@Body() body: ResetPasswordDto) {
+    return this.resetPassword.execute(body.token, body.password);
+  }
+
   private setRefreshCookie(
     response: Response,
     token: string,
@@ -132,10 +150,18 @@ export class AuthenticationController {
   }
 
   private cookieOptions() {
+    const isProduction = process.env.NODE_ENV === 'production';
+    const sameSite = (
+      process.env.COOKIE_SAME_SITE ?? (isProduction ? 'none' : 'lax')
+    ) as 'none' | 'lax' | 'strict';
+    const secure = process.env.COOKIE_SECURE
+      ? process.env.COOKIE_SECURE === 'true'
+      : isProduction;
+
     return {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict' as const,
+      secure,
+      sameSite,
       path: '/auth',
     };
   }
