@@ -1,21 +1,23 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  PROJECT_REPOSITORY,
+  PROJECT_FILE_REPOSITORY,
   type ProjectActor,
-  type ProjectRepository,
+  type ProjectFileRepository,
 } from '../domain/project-repository.js';
 import {
-  ProjectFileStorage,
+  PROJECT_FILE_STORAGE,
+  type ProjectFileStoragePort,
   type UploadedProjectFile,
-} from '../infrastructure/project-file.storage.js';
+} from './ports/project-file-storage.port.js';
 import { throwProjectFailure } from './project-error.util.js';
 
 @Injectable()
 export class AddProjectFileVersionUseCase {
   constructor(
-    @Inject(PROJECT_REPOSITORY)
-    private readonly repository: ProjectRepository,
-    private readonly storage: ProjectFileStorage,
+    @Inject(PROJECT_FILE_REPOSITORY)
+    private readonly repository: ProjectFileRepository,
+    @Inject(PROJECT_FILE_STORAGE)
+    private readonly storage: ProjectFileStoragePort,
   ) {}
 
   async execute(

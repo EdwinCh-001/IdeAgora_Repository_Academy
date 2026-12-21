@@ -2,7 +2,7 @@ import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import {
   PASSWORD_HASHER,
   type PasswordHasher,
-} from '../../authentication/domain/authentication-repository.js';
+} from '../../../common/security/password-hasher.js';
 import {
   USER_MANAGEMENT_REPOSITORY,
   type UserManagementActor,

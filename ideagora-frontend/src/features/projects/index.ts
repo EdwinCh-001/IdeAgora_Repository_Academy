@@ -1,0 +1,8 @@
+export { projectsApi } from './api/projects-api'
+export type * from './types/project-types'
+export { ProjectWorkspaceActivity } from './components/project-workspace-activity'
+export { ProjectWorkspaceFileBrowser } from './components/project-workspace-file-browser'
+export { ProjectWorkspaceInsights } from './components/project-workspace-insights'
+export { ProjectWorkspaceOverview } from './components/project-workspace-overview'
+export { ProjectRecommendations } from './components/project-recommendations'
+export { useProjectWorkspace, formatProjectDate, formatProjectFileSize } from './hooks/use-project-workspace'

@@ -4,6 +4,7 @@ import {
   UNIVERSITY_REPOSITORY,
 } from './domain/university-repository.js';
 import { ACADEMIC_STRUCTURE_REPOSITORY } from './domain/academic-structure-repository.js';
+import { ADMIN_PROFILE_PHOTO_STORAGE } from './application/ports/admin-profile-photo-storage.port.js';
 import { CreateUniversityUseCase } from './application/create-university.use-case.js';
 import { CreateCareerUseCase } from './application/create-career.use-case.js';
 import { CreateFacultyUseCase } from './application/create-faculty.use-case.js';
@@ -19,9 +20,9 @@ import { SetFacultyStatusUseCase } from './application/set-faculty-status.use-ca
 import { UpdateUniversityUseCase } from './application/update-university.use-case.js';
 import { UpdateCareerUseCase } from './application/update-career.use-case.js';
 import { UpdateFacultyUseCase } from './application/update-faculty.use-case.js';
-import { AdminProfilePhotoStorage } from './infraestructure/admin-profile-photo.storage.js';
-import { PrismaAcademicStructureRepository } from './infraestructure/prisma-academic-structure.repository.js';
-import { PrismaUniversityRepository } from './infraestructure/prisma-university.repository.js';
+import { AdminProfilePhotoStorage } from './infrastructure/admin-profile-photo.storage.js';
+import { PrismaAcademicStructureRepository } from './infrastructure/prisma-academic-structure.repository.js';
+import { PrismaUniversityRepository } from './infrastructure/prisma-university.repository.js';
 import { AcademicStructureController } from './presentation/academic-structure.controller.js';
 import { AdminProfilePhotosController } from './presentation/admin-profile-photos.controller.js';
 import { UniversitiesController } from './presentation/universities.controller.js';
@@ -53,6 +54,10 @@ import { PrismaModule } from '../../prisma/prisma.module.js';
     InviteLocalAdministratorsUseCase,
     ResendAdminInvitationUseCase,
     AdminProfilePhotoStorage,
+    {
+      provide: ADMIN_PROFILE_PHOTO_STORAGE,
+      useExisting: AdminProfilePhotoStorage,
+    },
     JwtAuthGuard,
     RolesGuard,
     {

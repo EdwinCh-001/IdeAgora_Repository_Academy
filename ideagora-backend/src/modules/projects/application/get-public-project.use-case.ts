@@ -1,14 +1,18 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  PROJECT_REPOSITORY,
-  type ProjectRepository,
+  PROJECT_CATALOG_REPOSITORY,
+  PROJECT_INTERACTION_REPOSITORY,
+  type ProjectCatalogRepository,
+  type ProjectInteractionRepository,
 } from '../domain/project-repository.js';
 
 @Injectable()
 export class GetPublicProjectUseCase {
   constructor(
-    @Inject(PROJECT_REPOSITORY)
-    private readonly repository: ProjectRepository,
+    @Inject(PROJECT_CATALOG_REPOSITORY)
+    private readonly repository: ProjectCatalogRepository,
+    @Inject(PROJECT_INTERACTION_REPOSITORY)
+    private readonly interactions: ProjectInteractionRepository,
   ) {}
 
   async execute(projectId: string) {
@@ -18,7 +22,7 @@ export class GetPublicProjectUseCase {
         'El proyecto no existe o todavía no está publicado.',
       );
     }
-    await this.repository.registerProjectView(project.id);
+    await this.interactions.registerProjectView(project.id);
     return { ...project, viewCount: project.viewCount + 1 };
   }
 }

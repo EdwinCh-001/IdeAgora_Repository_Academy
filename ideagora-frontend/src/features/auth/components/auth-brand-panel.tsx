@@ -1,6 +1,5 @@
 import { m } from 'framer-motion'
-import authStudents from '../../../assets/auth-students.jpg'
-import { BrandLogo } from '../../../shared/ui/brand'
+import authStudents from '../../../shared/assets/auth-students.jpg'
 
 interface AuthBrandPanelProps {
   eyebrow: string
@@ -30,7 +29,9 @@ export function AuthBrandPanel({
       />
       <div className="auth-aside-overlay" aria-hidden="true" />
       <div className="auth-aside-content">
-        <BrandLogo variant="light" />
+        <span className="platform-label platform-label-light">
+          Proyectos académicos
+        </span>
         <div className="aside-copy">
           <p className="aside-eyebrow">{eyebrow}</p>
           <h1>{title}</h1>

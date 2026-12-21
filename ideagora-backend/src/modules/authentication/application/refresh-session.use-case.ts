@@ -7,9 +7,9 @@ import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   AUTHENTICATION_REPOSITORY,
-  type AuthenticatedUser,
   type AuthenticationRepository,
 } from '../domain/authentication-repository.js';
+import type { AuthenticatedUser } from '../../../common/domain/authenticated-user.js';
 import type { AuthSessionResult } from './login-user.use-case.js';
 
 const REFRESH_TOKEN_DAYS = 7;

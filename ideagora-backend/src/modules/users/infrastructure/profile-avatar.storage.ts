@@ -7,6 +7,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type {
+  ProfileAvatarStoragePort,
+  UploadedAvatarFile,
+} from '../application/ports/profile-avatar-storage.port.js';
 
 const MIME_TYPES = {
   jpg: 'image/jpeg',
@@ -16,14 +20,8 @@ const MIME_TYPES = {
 const FILENAME_PATTERN =
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:jpg|png)$/i;
 
-export interface UploadedAvatarFile {
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}
-
 @Injectable()
-export class ProfileAvatarStorage {
+export class ProfileAvatarStorage implements ProfileAvatarStoragePort {
   private readonly directory: string;
 
   constructor(config: ConfigService) {

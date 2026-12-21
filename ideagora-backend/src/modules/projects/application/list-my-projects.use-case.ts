@@ -1,14 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  PROJECT_REPOSITORY,
-  type ProjectRepository,
+  PROJECT_CATALOG_REPOSITORY,
+  type ProjectCatalogRepository,
 } from '../domain/project-repository.js';
 
 @Injectable()
 export class ListMyProjectsUseCase {
   constructor(
-    @Inject(PROJECT_REPOSITORY)
-    private readonly repository: ProjectRepository,
+    @Inject(PROJECT_CATALOG_REPOSITORY)
+    private readonly repository: ProjectCatalogRepository,
   ) {}
 
   execute(userId: string) {

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -17,16 +18,22 @@ import { Roles } from '../../../common/auth/roles.decorator.js';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../../common/guards/roles.guard.js';
 import { AddProjectFileVersionUseCase } from '../application/add-project-file-version.use-case.js';
+import { DeleteProjectFileUseCase } from '../application/delete-project-file.use-case.js';
 import { DownloadProjectFileUseCase } from '../application/download-project-file.use-case.js';
 import { ListProjectFileVersionsUseCase } from '../application/list-project-file-versions.use-case.js';
 import { ListProjectFilesUseCase } from '../application/list-project-files.use-case.js';
 import { UploadProjectFileUseCase } from '../application/upload-project-file.use-case.js';
 import {
-  PROJECT_FILE_INTERCEPTOR_LIMITS,
   type UploadedProjectFile,
-} from '../infrastructure/project-file.storage.js';
+  MAX_PROJECT_FILE_SIZE,
+} from '../application/ports/project-file-storage.port.js';
 import { getProjectActor } from './project-actor.util.js';
 import { UploadProjectFileDto } from './dto/upload-project-file.dto.js';
+
+const PROJECT_FILE_INTERCEPTOR_LIMITS = {
+  fileSize: MAX_PROJECT_FILE_SIZE,
+  files: 1,
+};
 
 @Controller('projects')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -35,6 +42,7 @@ export class ProjectFileController {
   constructor(
     private readonly uploadProjectFile: UploadProjectFileUseCase,
     private readonly addProjectFileVersion: AddProjectFileVersionUseCase,
+    private readonly deleteProjectFile: DeleteProjectFileUseCase,
     private readonly listProjectFiles: ListProjectFilesUseCase,
     private readonly listProjectFileVersions: ListProjectFileVersionsUseCase,
     private readonly downloadProjectFile: DownloadProjectFileUseCase,
@@ -75,6 +83,19 @@ export class ProjectFileController {
       fileId,
       file,
       body.description ?? null,
+    );
+  }
+
+  @Delete(':projectId/files/:fileId')
+  delete(
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Param('fileId', new ParseUUIDPipe()) fileId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.deleteProjectFile.execute(
+      getProjectActor(request),
+      projectId,
+      fileId,
     );
   }
 

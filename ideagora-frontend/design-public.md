@@ -1,8 +1,8 @@
 # IdeAgora — Diseño de interfaz: pantallas públicas y de usuario
 
-> **Estado del documento (actualizado):** este archivo conserva la propuesta visual y de experiencia aprobada como referencia; no cambia su paleta, tipografía ni composición. No debe leerse como inventario exhaustivo de pantallas implementadas. El frontend cuenta con bienvenida (`/`), registro, acceso, inicio, perfil del director, catálogo y detalle públicos, proyectos propios, espacio privado de colaboración, favoritos e invitaciones. Algunas capacidades descritas en esta propuesta siguen pendientes, entre ellas el historial de versiones de archivos, denuncias y notificaciones. Ver `ideagora-backend/architect.md` para el inventario vigente.
+> **Dirección visual vigente:** paleta equilibrada de azul, violeta y rojo; tipografía Nunito; sin el fondo decorativo de líneas. Esta dirección reemplaza los colores y fuentes descritos en el mockup original. No debe leerse como inventario exhaustivo de pantallas implementadas. Ver `ideagora-backend/architect.md` para el inventario vigente.
 >
-> Las rutas y flujos descritos más abajo son el diseño objetivo cuando difieren de las rutas actuales. No se debe cambiar la interfaz ni los colores existentes al alinear funcionalidades con la API.
+> Las rutas y flujos descritos más abajo son el diseño objetivo cuando difieren de las rutas actuales. Para cambios visuales, prevalecen los tokens y la dirección visual vigente indicados arriba.
 
 > **Fuente:** segundo mockup (Landing, Explorar proyectos, Quiénes somos, Login, Registro paso 1 de 3).
 > **Complementa a** `design-admin.md`: mismos tokens, mismos componentes. Aquí se definen las pantallas de visitante, estudiante y director, y las que **no venían en el mockup** se diseñan con el mismo enfoque.
@@ -12,8 +12,9 @@
 
 ## 1. Enfoque visual (común a todo IdeAgora)
 
-- Fondo cálido `canvas` con el patrón de líneas topográficas muy sutil; tarjetas blancas, esquinas redondeadas, sombra suave.
-- Títulos en la sans condensada, **granate**; texto de navegación y secciones en **azul marino**; acentos y CTA en **naranja**.
+- Fondo neutro `canvas`, tarjetas blancas, esquinas redondeadas y sombra suave.
+- Tipografía Nunito; azul marino para estructura, violeta/índigo para acciones principales y rojo para acentos y acciones destructivas.
+- Sin patrón de líneas topográficas ni otros fondos decorativos de líneas.
 - Fotografías de estudiantes en pantallas de autenticación; ilustración en el hero.
 - Botones en píldora, **planos**, sin ningún contorno extra.
 
@@ -21,9 +22,10 @@
 
 | Token | Valor ⚠ | Uso |
 |---|---|---|
-| `navy-800` | `#1F2A5E` | tarjetas de "Quiénes somos", footer, títulos de sección, enlaces del navbar |
-| `navy-900` | `#17204A` | hover / texto sobre fondos claros |
-| `accent-500` | `#F0A23B` | CTA naranja, chips, botón "Guardar" (afinado respecto al admin) |
+| `navy-800` | `#29385F` | tarjetas de "Quiénes somos", footer, títulos de sección, enlaces del navbar |
+| `navy-900` | `#1D2948` | hover / texto sobre fondos claros |
+| `brand-600` | `#4B51B5` | acciones principales y navegación activa |
+| `accent-500` | `#B92B4B` | acentos rojos, CTA y acciones destructivas |
 
 ```css
 @theme {
@@ -51,7 +53,7 @@ Especificación:
 | `ghost` | `bg-transparent text-navy-800 rounded-full px-4 hover:bg-brand-50` | acciones secundarias, **sin borde** |
 | `link` | `text-brand-600 underline-offset-2 hover:underline` | ¿Olvidaste tu contraseña?, Regístrate aquí |
 
-- Texto sobre naranja en `ink` (el blanco no pasa el contraste AA).
+- Mantener contraste suficiente para texto blanco sobre rojo y violeta; usar `ink` en fondos de acento claros.
 - **Foco de teclado:** solo con `focus-visible`, `outline-2 outline-offset-2 outline-brand-600`. No aparece al hacer clic con el mouse. Es lo único que se conserva por accesibilidad; si se prefiere quitarlo, hay que dar otra señal de foco (p. ej. oscurecer el relleno).
 - Revisión rápida en código: buscar `ring-` y `shadow-[` dentro de `shared/ui/Button`; no debe haber coincidencias.
 
@@ -66,7 +68,7 @@ Especificación:
 
 ### Navbar (público y de usuario)
 
-- Izquierda: logo IdeAgora (marca en X granate + nombre).
+- Izquierda: nombre de la plataforma, sin el logotipo anterior de IdeAgora.
 - Centro/derecha: **Explorar · Quiénes somos · Servicios** y botón `primary` **Iniciar sesión**.
 - Con sesión: Explorar · Mis proyectos · Favoritos · Invitaciones, campana de notificaciones y avatar con menú (Perfil, Hoja de vida si es director, Cerrar sesión).
 - Móvil: menú hamburguesa.
@@ -84,7 +86,7 @@ Banda `navy-800` con logos institucionales (EPN y las universidades registradas)
 
 > El mockup la rotula "HU-002", pero HU-002 es *Iniciar y cerrar sesión*; la landing no tiene HU propia.
 
-- **Hero** (dos columnas): a la izquierda H1 granate **"Descubre, colabora e innova compartiendo proyectos académicos"**, subtítulo y CTA `accent` **"Únete y busca proyectos"** (→ `/registro`); a la derecha ilustración de estudiantes alrededor de una mesa.
+- **Hero** (dos columnas): a la izquierda H1 violeta/índigo **"Descubre, colabora e innova compartiendo proyectos académicos"**, subtítulo y CTA rojo **"Únete y busca proyectos"** (→ `/registro`); a la derecha ilustración de estudiantes alrededor de una mesa.
 - Subtítulo propuesto ⚠: "Un espacio de colaboración académica. Encuentra inspiración, conecta con tus pares y haz crecer tus ideas en un ecosistema interuniversitario."
 - **"Por qué unirse"** (fondo blanco, título navy): 3 beneficios con ícono ⚠:
   1. *Descubre* — proyectos de distintas universidades en un solo lugar.
@@ -94,11 +96,11 @@ Banda `navy-800` con logos institucionales (EPN y las universidades registradas)
 
 ### 4.2 Explorar proyectos (`/explorar`) — HU-012, pública
 
-- **H1** granate "Explorar proyectos" + buscador (campo redondeado con botón circular naranja de lupa).
+- **H1** violeta/índigo "Explorar proyectos" + buscador (campo redondeado con botón circular rojo de lupa).
 - ⚠ **Barra de filtros** (no aparece en el mockup pero la HU la exige): universidad, facultad, carrera, palabras clave y orden (relevancia / fecha de publicación). En escritorio, fila bajo el buscador; en móvil, panel desplegable.
 - **Grilla** de tarjetas: 3 columnas ≥1024 px, 2 en tablet, 1 en móvil. Paginación al final.
 - **Tarjeta de proyecto:**
-  - chip naranja arriba con la **carrera** (⚠ el mockup dice categoría; ver decisión abierta 2 de `architect.md`);
+  - chip rojo arriba con la **carrera** (⚠ el mockup dice categoría; ver decisión abierta 2 de `architect.md`);
   - título (máx. 2 líneas), descripción (máx. 3 líneas);
   - pie con avatares apilados de autores, nombres y sigla(s) de universidad (ej. `EPN` o `EPN · ESPE`);
   - acciones: `primary` **Ver proyecto** (siempre) + dos botones de ícono **me gusta** (corazón) y **guardar** (marcador) con contador.
@@ -108,7 +110,7 @@ Banda `navy-800` con logos institucionales (EPN y las universidades registradas)
 
 ### 4.3 Quiénes somos (`/quienes-somos`)
 
-- **H1** granate centrado. Tres bloques-tarjeta `navy-800` con texto claro:
+- **H1** violeta/índigo centrado. Tres bloques-tarjeta `navy-800` con texto claro:
   1. **Nuestra misión** — foto de equipo a la izquierda + texto.
   2. **Nuestro equipo directivo** — 3 fotos circulares con nombre y cargo.
   3. **Fundadores** — 2 fotos circulares con nombre y cargo.
@@ -119,7 +121,7 @@ Banda `navy-800` con logos institucionales (EPN y las universidades registradas)
 ### 4.4 Iniciar sesión (`/iniciar-sesion`) — HU-002
 
 - `AuthLayout`: foto de estudiante sonriente a la izquierda; tarjeta blanca a la derecha.
-- Tarjeta: título granate **"Iniciar sesión"**; campos **Correo institucional** y **Contraseña** (con botón mostrar/ocultar); enlace `link` **"¿Olvidaste tu contraseña?"** (alineado a la derecha; lleva a HU-019, Sprint 4); botón `primary` ancho completo **Ingresar**; pie: "¿No tienes una cuenta? **Regístrate aquí**".
+- Tarjeta: título violeta/índigo **"Iniciar sesión"**; campos **Correo institucional** y **Contraseña** (con botón mostrar/ocultar); enlace `link` **"¿Olvidaste tu contraseña?"** (alineado a la derecha; lleva a HU-019, Sprint 4); botón `primary` ancho completo **Ingresar**; pie: "¿No tienes una cuenta? **Regístrate aquí**".
 - Reglas visibles:
   - error **genérico** ("Correo o contraseña incorrectos"), nunca dice cuál falló;
   - tras 5 intentos: aviso de bloqueo de 1 hora;
@@ -130,7 +132,7 @@ Banda `navy-800` con logos institucionales (EPN y las universidades registradas)
 
 ### 4.5 Registro (`/registro`) — HU-005, **3 pasos** ⚠
 
-El mockup solo muestra el paso 1 ("Paso 1 de 3", en naranja bajo el título). Los otros dos los defino yo a partir de HU-005 y del alcance:
+El mockup solo muestra el paso 1 ("Paso 1 de 3", en rojo bajo el título). Los otros dos los defino yo a partir de HU-005 y del alcance:
 
 | Paso | Contenido |
 |---|---|
@@ -139,7 +141,7 @@ El mockup solo muestra el paso 1 ("Paso 1 de 3", en naranja bajo el título). Lo
 | **3 · Verifica tu correo** | mensaje "Te enviamos un enlace a tu correo institucional", botón **Reenviar** (con espera), enlace a "Cambiar correo" |
 
 Detalles del paso 1:
-- **Correo institucional:** al escribir, el sistema reconoce el dominio; si pertenece a una universidad **activa** aparece el check naranja del mockup; si no, "Tu universidad aún no está disponible".
+- **Correo institucional:** al escribir, el sistema reconoce el dominio; si pertenece a una universidad **activa** aparece el indicador de éxito; si no, "Tu universidad aún no está disponible".
 - **Universidad:** se **autocompleta por el dominio y queda bloqueada** (el mockup la muestra como lista; el alcance dice que se reconoce por el correo).
 - **Facultad** obligatoria; **Carrera** opcional y editable después ⚠ (según lo definido en Sprint 1).
 - Indicador de fuerza de contraseña y reglas (≥ 8, mayúscula, minúscula, número).
@@ -161,7 +163,7 @@ Detalles del paso 1:
 
 ## 5. Pantallas que faltan (mismo enfoque)
 
-Todas usan `UserLayout`, tarjetas blancas, títulos granate, botones planos y los mismos estados (cargando / vacío / error).
+Todas usan `UserLayout`, tarjetas blancas, títulos violeta/índigo, botones planos y los mismos estados (cargando / vacío / error).
 
 | Pantalla | Ruta | Rol | HU | Sprint |
 |---|---|---|---|---|
@@ -190,8 +192,11 @@ Todas usan `UserLayout`, tarjetas blancas, títulos granate, botones planos y lo
 - Errores en línea (título duplicado en la misma universidad y carrera, formato no permitido).
 
 ### 5.3 Espacio del proyecto
-- Cabecera: título, badge de estado, avatares del equipo, universidad(es).
-- **Pestañas:** Resumen · Archivos (con versiones) · Equipo · Retroalimentación · Revisión · Historial.
+- Cabecera compacta con título, estado y botón **Invitar colaborador**; la invitación se completa en un modal centrado.
+- Franja resumen con equipo, documentos, observaciones y actividad; navegación horizontal subrayada inspirada en repositorios, sin tarjetas-botón.
+- **Trabajar** es la vista inicial: descripción del proyecto, estado y acciones principales; adjuntos con descripción, reemplazo versionado, eliminación confirmada, historial y visor amplio.
+- El director asignado encuentra la revisión y retroalimentación en el flujo de trabajo; el resto del equipo puede registrar observaciones.
+- Pestañas secundarias: Resumen · Equipo · Actividad · Análisis.
 - **Acción principal según estado** (un solo botón `primary` visible): Enviar a revisión (borrador) · Publicar (aprobado, solo dueño) · Ocultar / Republicar (publicado/oculto).
 - Proyecto publicado: solo lectura (se muestra aviso "Para cambios, crea un proyecto nuevo").
 - **Retroalimentación:** hilo cronológico, cada observación con autor, fecha, hora y tipo (documentación, contenido, metodología, resultados, técnico); no se edita ni se borra.
@@ -242,7 +247,7 @@ Todas usan `UserLayout`, tarjetas blancas, títulos granate, botones planos y lo
 ## 7. Responsive y accesibilidad (resumen)
 
 - ≥1024 px: layouts completos · 768–1023: 2 columnas, filtros colapsables · <768: 1 columna, menú hamburguesa, fotos de autenticación ocultas.
-- Contraste AA en todos los textos (ojo con texto sobre naranja y sobre `navy`).
+- Contraste AA en todos los textos, en especial sobre rojo y sobre `navy`.
 - Formularios con etiqueta visible, errores asociados al campo, mensajes en español.
 - Imágenes con `alt`; las fotos decorativas llevan `alt=""`.
 - Fotos e ilustraciones: usar recursos con derechos de uso (los del mockup son de ejemplo).

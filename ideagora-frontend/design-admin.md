@@ -1,6 +1,6 @@
 # IdeAgora — Diseño de interfaz: Panel de Administración
 
-> **Estado del documento (actualizado):** se conserva sin cambios la propuesta de diseño, los tokens y la paleta. Este documento describe el diseño objetivo, no una lista de pantallas ya implementadas. El frontend actual ofrece gestión de universidades (`/admin/global`), estructura académica (`/admin/university`), usuarios (`/admin/users`) y revisión de hojas de vida (`/admin/director-reviews`). No hay todavía panel de KPI, gráficas ni gestión de denuncias/proyectos. Ver `ideagora-frontend/src/App.tsx`.
+> **Dirección visual vigente:** azul marino para estructura, violeta/índigo para acciones principales y rojo para acentos; tipografía Nunito y sin fondo decorativo de líneas. Estos tokens sustituyen los colores y fuentes del mockup original. Este documento describe el diseño objetivo, no una lista de pantallas ya implementadas. Ver `ideagora-frontend/src/App.tsx`.
 >
 > Las rutas de este diseño (`/admin/...`) son referencias objetivo; las rutas reales actuales aparecen arriba. No rediseñar ni cambiar colores al conectar estas pantallas con el backend.
 
@@ -13,57 +13,46 @@
 
 ## 1. Principios visuales
 
-- Look sobrio y académico: fondo cálido casi blanco, color de marca **granate**, acento **naranja**.
+- Look sobrio y académico: fondo neutro casi blanco, estructura **azul**, marca **violeta/índigo** y acento **rojo**.
 - Tarjetas blancas con borde fino y sombra muy suave; esquinas redondeadas.
-- Botones principales en forma de píldora, color granate, **planos y sin halo** (sin anillo, contorno extra ni brillo; ver `design-public.md` §2).
+- Botones principales en forma de píldora, color violeta/índigo, **planos y sin halo** (sin anillo, contorno extra ni brillo; ver `design-public.md` §2).
 - Mucho aire; tablas limpias, sin cuadrícula pesada.
-- Fondo del área de contenido con un patrón de líneas topográficas muy sutil (opcional, SVG al 4–6 % de opacidad).
+- Sin patrón de líneas topográficas ni adornos de fondo.
 - Ignorar el marco de ventana (3 puntos) y el fondo de mármol del mockup: son solo presentación.
 
 ## 2. Tokens
 
 | Token | Valor ⚠ | Uso |
 |---|---|---|
-| `brand-600` | `#8E1B2C` | botón primario, ítem activo del sidebar, números de KPI, barras |
-| `brand-700` | `#7A1424` | hover / pressed |
-| `brand-50` | `#F9ECEE` | fondos suaves, hover de filas |
-| `accent-500` | `#E9863B` | logo, líneas de gráficas, botón secundario ("Generar informe global") |
-| `accent-300` | `#F2B84B` | amarillo del donut |
-| `canvas` | `#F6F4F0` | fondo de la app |
+| `brand-600` | `#4B51B5` | botón primario, ítem activo del sidebar, números de KPI, barras |
+| `brand-700` | `#373F95` | hover / pressed |
+| `brand-50` | `#F0EFFF` | fondos suaves, hover de filas |
+| `accent-500` | `#B92B4B` | acentos rojos, gráficas y acciones secundarias |
+| `accent-300` | `#FFD0DB` | fondos y detalles suaves |
+| `navy-800` | `#29385F` | estructura azul y títulos |
+| `canvas` | `#F5F7FB` | fondo de la app |
 | `card` | `#FFFFFF` | tarjetas y tablas |
-| `line` | `#E6E1DA` | bordes |
-| `ink` | `#1E1B1B` | texto principal |
-| `muted` | `#6E6862` | texto secundario, encabezados de tabla |
-| `success` | `#2E7D32` | estado Activo |
-| `danger` | `#C62828` | estado Suspendido, alertas |
+| `line` | `#E3E7EF` | bordes |
+| `ink` | `#242A3B` | texto principal |
+| `muted` | `#667085` | texto secundario, encabezados de tabla |
+| `success` | `#23896C` | estado Activo |
+| `danger` | `#B4233C` | estado Suspendido, alertas |
 
-Paleta de gráficas (en orden): `#8E1B2C`, `#C8402F`, `#E9863B`, `#F2B84B`.
+Paleta de gráficas (en orden): `#4B51B5`, `#29385F`, `#B92B4B`, `#8C55D9`.
 
-**Tipografía ⚠:** títulos y encabezados en una sans condensada (Roboto Condensed o Barlow Semi Condensed); cuerpo en Inter.
+**Tipografía:** Nunito para encabezados y cuerpo.
 Escala: H1 28–30 px · H2 18 px · cuerpo 14 px · etiquetas 12 px · número KPI 32–36 px.
 
-### Tailwind (v4, `@theme` en el CSS global)
+### Tokens CSS globales
 
 ```css
-@import "tailwindcss";
-
-@theme {
-  --color-brand-50: #f9eced;
-  --color-brand-600: #8e1b2c;
-  --color-brand-700: #7a1424;
-  --color-accent-500: #e9863b;
-  --color-accent-300: #f2b84b;
-  --color-canvas: #f6f4f0;
-  --color-line: #e6e1da;
-  --color-ink: #1e1b1b;
-  --color-muted: #6e6862;
-  --color-success: #2e7d32;
-  --color-danger: #c62828;
-
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-display: "Roboto Condensed", "Inter", sans-serif;
-
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 16px rgb(0 0 0 / 0.05);
+:root {
+  --brand-600: #4b51b5;
+  --brand-700: #373f95;
+  --accent-500: #b92b4b;
+  --navy-800: #29385f;
+  --font-sans: "Nunito", sans-serif;
+  --font-display: "Nunito", sans-serif;
 }
 ```
 
@@ -104,7 +93,7 @@ Escala: H1 28–30 px · H2 18 px · cuerpo 14 px · etiquetas 12 px · número 
 ### 4.1 Panel de control (`/admin`)
 
 - **H1:** "Panel de Control". A la derecha: botones fantasma **Compartir**, **Exportar** y menú `⋯`.
-- **Fila de 4 KPI** (tarjeta con ícono pequeño + etiqueta + número grande en granate):
+- **Fila de 4 KPI** (tarjeta con ícono pequeño + etiqueta + número grande en violeta/índigo):
 
 | KPI | Dato | Mockup |
 |---|---|---|
@@ -114,8 +103,8 @@ Escala: H1 28–30 px · H2 18 px · cuerpo 14 px · etiquetas 12 px · número 
 | Reportes pendientes | denuncias sin resolver | 5 |
 
 - **Fila de 2 gráficas** (tarjetas):
-  - **Proyectos por universidad** → barras verticales granate (una por universidad, top N).
-  - **Actividad y descubrimiento** → línea naranja con área suave, eje X 1–12 (meses).
+  - **Proyectos por universidad** → barras verticales violetas (una por universidad, top N).
+  - **Actividad y descubrimiento** → línea roja con área suave, eje X 1–12 (meses).
 - Para el admin local: mismos bloques filtrados a su universidad; "Total de universidades" se reemplaza por "Carreras activas" ⚠.
 
 ### 4.2 Administración de universidades (`/admin/universidades`) — solo global
@@ -127,7 +116,7 @@ Escala: H1 28–30 px · H2 18 px · cuerpo 14 px · etiquetas 12 px · número 
 |---|---|---|---|---|---|
 | 1790950348001 | Escuela Politécnica Nacional | EPN | @epn.edu.ec | Matriz, Sur | Editar · Baja |
 
-- **Acciones:** `Editar` (texto granate) y `Baja` (texto rojo, pide confirmación; la baja deja la universidad inactiva).
+- **Acciones:** `Editar` (texto violeta) y `Baja` (texto rojo, pide confirmación; la baja deja la universidad inactiva).
 - **Formulario crear/editar** (drawer lateral o modal ancho): código de acreditación/RUC, nombre oficial, sigla, dirección (provincia, ciudad), dominio de correo, sitio web, sedes (lista dinámica: nombre, dirección, razón social). Tras crear: paso obligatorio de **asignar administrador** (sede, dominio si difiere, nombres y apellidos, correo, teléfono, cargo, foto).
 - Validaciones visibles: RUC y dominio únicos.
 
@@ -152,9 +141,9 @@ Grilla de 2 columnas:
 - **Izquierda:** tarjeta **Proyectos reportados** (tabla compacta: Proyecto · Universidad · Motivo · Estado · Acciones → `Revisar`). Estado inicial: Pendiente.
 - **Derecha (grilla 2×2):**
   - **Categorías de proyectos** → donut (4 colores de la paleta) con leyenda.
-  - **Nivel de interacción semanal** → línea naranja con área.
+  - **Nivel de interacción semanal** → línea roja con área.
   - **Segunda gráfica de línea** → en el mockup repite "Categorías de proyectos"; se reemplaza por **Proyectos publicados por mes** ⚠.
-  - **Acciones rápidas** → botón granate **Revisar denuncias** y botón naranja **Generar informe global**.
+  - **Acciones rápidas** → botón violeta **Revisar denuncias** y botón rojo **Generar informe global**.
 - ⚠ La tesis eliminó "categoría" del proyecto; el donut debe agruparse por **carrera** (o facultad) hasta decidir. Ver `architect.md` → decisiones abiertas.
 - Detalle de denuncia (al pulsar `Revisar`): datos del proyecto, motivo, historial; acciones **Descartar** (sin avisar a nadie) y **Suspender** (notifica al director y al dueño). Si es grave: **Escalar al global**.
 
@@ -162,13 +151,13 @@ Grilla de 2 columnas:
 
 | Componente | Notas de estilo |
 |---|---|
-| `Button` | variantes `primary` (granate, píldora), `accent` (naranja, texto `ink`), `ghost` (sin borde), `link` (texto granate); **sin ring ni glow** — especificación completa en `design-public.md` §2 |
+| `Button` | variantes `primary` (violeta/índigo, píldora), `accent` (rojo), `ghost` (sin borde), `link` (texto violeta); **sin ring ni glow** — especificación completa en `design-public.md` §2 |
 | `Card` | `bg-white rounded-xl border border-line shadow-card p-4` |
 | `StatCard` | ícono 16 px muted + etiqueta 12 px + número `font-display text-3xl text-brand-600` |
 | `DataTable` | encabezado `bg-canvas text-muted text-xs uppercase`, filas `divide-y divide-line`, hover `bg-brand-50/40` |
 | `StatusBadge` | Activo → `text-success`; Suspendido → `text-danger`; Pendiente → `text-accent-500` |
 | `Avatar` | 32 px redondo; iniciales si no hay foto |
-| `SidebarItem` | ícono + etiqueta; activo en granate |
+| `SidebarItem` | ícono + etiqueta; activo en violeta/índigo |
 | `SearchInput` | borde `line`, ícono lupa, `rounded-lg` |
 | `Modal` / `Drawer` | para formularios y confirmaciones |
 | `ChartCard` | contenedor de gráfica con título; librería de gráficas por decidir (⚠ sugerida: Recharts) |

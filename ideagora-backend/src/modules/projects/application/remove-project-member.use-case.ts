@@ -1,16 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  PROJECT_REPOSITORY,
+  PROJECT_COLLABORATION_REPOSITORY,
   type ProjectActor,
-  type ProjectRepository,
+  type ProjectCollaborationRepository,
 } from '../domain/project-repository.js';
 import { throwProjectFailure } from './project-error.util.js';
 
 @Injectable()
 export class RemoveProjectMemberUseCase {
   constructor(
-    @Inject(PROJECT_REPOSITORY)
-    private readonly repository: ProjectRepository,
+    @Inject(PROJECT_COLLABORATION_REPOSITORY)
+    private readonly repository: ProjectCollaborationRepository,
   ) {}
 
   async execute(actor: ProjectActor, projectId: string, memberId: string) {

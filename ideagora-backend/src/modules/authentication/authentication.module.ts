@@ -5,8 +5,8 @@ import { PrismaModule } from '../../prisma/prisma.module.js';
 import { EmailModule } from '../email/email.module.js';
 import {
   AUTHENTICATION_REPOSITORY,
-  PASSWORD_HASHER,
 } from './domain/authentication-repository.js';
+import { PASSWORD_HASHER } from '../../common/security/password-hasher.js';
 import { ForgotPasswordUseCase } from './application/forgot-password.use-case.js';
 import { ResetPasswordUseCase } from './application/reset-password.use-case.js';
 import { GetRegistrationOptionsUseCase } from './application/get-registration-options.use-case.js';
@@ -17,8 +17,9 @@ import { RegisterUserUseCase } from './application/register-user.use-case.js';
 import { ResendVerificationEmailUseCase } from './application/resend-verification-email.use-case.js';
 import { VerifyEmailUseCase } from './application/verify-email.use-case.js';
 import { AcceptAdminInvitationUseCase } from './application/accept-admin-invitation.use-case.js';
-import { BcryptPasswordHasher } from './infraestructure/bcrypt-password-hasher.js';
-import { PrismaAuthenticationRepository } from './infraestructure/prisma-authentication.repository.js';
+import { IsEmailRegisteredUseCase } from './application/is-email-registered.use-case.js';
+import { BcryptPasswordHasher } from './infrastructure/bcrypt-password-hasher.js';
+import { PrismaAuthenticationRepository } from './infrastructure/prisma-authentication.repository.js';
 import { AuthenticationController } from './presentation/authentication.controller.js';
 
 @Module({
@@ -50,6 +51,7 @@ import { AuthenticationController } from './presentation/authentication.controll
     ResendVerificationEmailUseCase,
     VerifyEmailUseCase,
     AcceptAdminInvitationUseCase,
+    IsEmailRegisteredUseCase,
     ForgotPasswordUseCase,
     ResetPasswordUseCase,
     {
@@ -63,6 +65,7 @@ import { AuthenticationController } from './presentation/authentication.controll
     EmailModule,
     AUTHENTICATION_REPOSITORY,
     PASSWORD_HASHER,
+    IsEmailRegisteredUseCase,
   ],
 })
 export class AuthenticationModule {}

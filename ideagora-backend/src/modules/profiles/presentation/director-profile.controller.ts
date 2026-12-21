@@ -24,7 +24,7 @@ import { SaveDirectorProfileUseCase } from '../application/save-director-profile
 import { UploadDirectorDocumentUseCase } from '../application/upload-director-document.use-case.js';
 import { SubmitDirectorApplicationUseCase } from '../application/submit-director-application.use-case.js';
 import type { DirectorProfileActor } from '../domain/director-profile-repository.js';
-import type { UploadedPdfFile } from '../infrastructure/director-document.storage.js';
+import type { UploadedPdfFile } from '../application/ports/director-document-storage.port.js';
 import { SaveDirectorProfileDto } from './dto/save-director-profile.dto.js';
 
 @Controller('profiles/me')

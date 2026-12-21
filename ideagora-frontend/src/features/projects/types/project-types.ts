@@ -59,11 +59,7 @@ export interface ProjectMember {
 }
 
 export type ProjectFeedbackCategory =
-  | 'DOCUMENTATION'
-  | 'CONTENT'
-  | 'METHODOLOGY'
-  | 'RESULTS'
-  | 'TECHNICAL'
+  'DOCUMENTATION' | 'CONTENT' | 'METHODOLOGY' | 'RESULTS' | 'TECHNICAL'
 
 export interface ProjectFeedback {
   id: string
@@ -79,6 +75,14 @@ export interface ProjectReview {
   comments: string
   createdAt: string
   reviewer: ProjectPerson
+}
+
+export interface ProjectActivityEvent {
+  id: string
+  action: string
+  actorId: string | null
+  actorName: string
+  createdAt: string
 }
 
 export interface PublicProjectDetail extends ProjectSummary {
@@ -125,6 +129,26 @@ export interface ProjectCatalogQuery {
   page: number
   pageSize: number
   sort: ProjectCatalogSort
+}
+
+export interface ProjectSemanticQuery {
+  q: string
+  universityId?: string
+  campusId?: string
+  facultyId?: string
+  careerId?: string
+  keyword?: string
+  limit: number
+}
+
+export interface ProjectSemanticMatch {
+  project: ProjectSummary
+  similarity: number
+}
+
+export interface ProjectRecommendationResponse {
+  items: ProjectSemanticMatch[]
+  profileReady: boolean
 }
 
 export interface ProjectInteraction {

@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import type { AuthenticatedUser } from '../../modules/authentication/domain/authentication-repository.js';
+import type { AuthenticatedUser } from '../domain/authenticated-user.js';
 
 export interface AuthenticatedRequest extends Request {
   user?: AuthenticatedUser;

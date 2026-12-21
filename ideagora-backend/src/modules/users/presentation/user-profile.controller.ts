@@ -16,7 +16,7 @@ import { GetMyProfileUseCase } from '../application/get-my-profile.use-case.js';
 import { ListInterestOptionsUseCase } from '../application/list-interest-options.use-case.js';
 import { UpdateMyProfileUseCase } from '../application/update-my-profile.use-case.js';
 import type { ProfileActor } from '../domain/user-profile-repository.js';
-import type { UploadedAvatarFile } from '../infrastructure/profile-avatar.storage.js';
+import type { UploadedAvatarFile } from '../application/ports/profile-avatar-storage.port.js';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto.js';
 
 @Controller('users/me')

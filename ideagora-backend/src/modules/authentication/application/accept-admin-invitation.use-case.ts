@@ -6,10 +6,12 @@ import {
 import { createHash } from 'node:crypto';
 import {
   AUTHENTICATION_REPOSITORY,
-  PASSWORD_HASHER,
   type AuthenticationRepository,
-  type PasswordHasher,
 } from '../domain/authentication-repository.js';
+import {
+  PASSWORD_HASHER,
+  type PasswordHasher,
+} from '../../../common/security/password-hasher.js';
 
 @Injectable()
 export class AcceptAdminInvitationUseCase {

@@ -1,12 +1,4 @@
-export type UserRole = 'ADMIN_GLOBAL' | 'ADMIN_LOCAL' | 'STUDENT' | 'DIRECTOR';
-
-export interface AuthenticatedUser {
-  id: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  role: UserRole;
-}
+import type { AuthenticatedUser } from '../../../common/domain/authenticated-user.js';
 
 export interface LoginAccount extends AuthenticatedUser {
   passwordHash: string;
@@ -170,10 +162,4 @@ export interface AuthenticationRepository {
   }): Promise<boolean>;
 }
 
-export interface PasswordHasher {
-  hash(password: string): Promise<string>;
-  compare(password: string, passwordHash: string): Promise<boolean>;
-}
-
 export const AUTHENTICATION_REPOSITORY = Symbol('AUTHENTICATION_REPOSITORY');
-export const PASSWORD_HASHER = Symbol('PASSWORD_HASHER');

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Inject,
   Param,
   ParseUUIDPipe,
   Post,
@@ -30,10 +31,11 @@ import type {
   UniversityActor,
   UniversityDraft,
 } from '../domain/university-repository.js';
+import type { UploadedImageFile } from '../application/ports/admin-profile-photo-storage.port.js';
 import {
-  AdminProfilePhotoStorage,
-  type UploadedImageFile,
-} from '../infraestructure/admin-profile-photo.storage.js';
+  ADMIN_PROFILE_PHOTO_STORAGE,
+  type AdminProfilePhotoStoragePort,
+} from '../application/ports/admin-profile-photo-storage.port.js';
 import { InviteLocalAdministratorsDto } from './dto/invite-local-administrators.dto.js';
 import { UniversityDto } from './dto/university.dto.js';
 
@@ -50,7 +52,8 @@ export class UniversitiesController {
     private readonly reactivateUniversity: ReactivateUniversityUseCase,
     private readonly inviteLocalAdministrators: InviteLocalAdministratorsUseCase,
     private readonly resendAdminInvitation: ResendAdminInvitationUseCase,
-    private readonly photoStorage: AdminProfilePhotoStorage,
+    @Inject(ADMIN_PROFILE_PHOTO_STORAGE)
+    private readonly photoStorage: AdminProfilePhotoStoragePort,
   ) {}
 
   @Get()

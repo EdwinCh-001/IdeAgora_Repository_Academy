@@ -3,6 +3,7 @@ import type {
   ProjectCatalogFiltersOptions,
   ProjectCatalogPage,
   ProjectCatalogQuery,
+  ProjectActivityEvent,
   ProjectDataPayload,
   ProjectDetail,
   ProjectFeedback,
@@ -12,6 +13,9 @@ import type {
   ProjectInvitation,
   ProjectMember,
   ProjectReview,
+  ProjectRecommendationResponse,
+  ProjectSemanticMatch,
+  ProjectSemanticQuery,
   ProjectSummary,
   PublicProjectDetail,
 } from '../types/project-types'
@@ -25,6 +29,13 @@ export const projectsApi = {
   async getMine(projectId: string): Promise<ProjectDetail> {
     const response = await apiClient.get<ProjectDetail>(
       `/projects/${projectId}`,
+    )
+    return response.data
+  },
+
+  async listActivity(projectId: string): Promise<ProjectActivityEvent[]> {
+    const response = await apiClient.get<ProjectActivityEvent[]>(
+      `/projects/${projectId}/activity`,
     )
     return response.data
   },
@@ -106,9 +117,7 @@ export const projectsApi = {
     projectId: string,
     invitationId: string,
   ): Promise<void> {
-    await apiClient.delete(
-      `/projects/${projectId}/invitations/${invitationId}`,
-    )
+    await apiClient.delete(`/projects/${projectId}/invitations/${invitationId}`)
   },
 
   async uploadFile(
@@ -144,10 +153,11 @@ export const projectsApi = {
     return response.data
   },
 
-  async downloadPrivateFile(
-    projectId: string,
-    fileId: string,
-  ): Promise<Blob> {
+  async removeFile(projectId: string, fileId: string): Promise<void> {
+    await apiClient.delete(`/projects/${projectId}/files/${fileId}`)
+  },
+
+  async downloadPrivateFile(projectId: string, fileId: string): Promise<Blob> {
     const response = await apiClient.get<Blob>(
       `/projects/${projectId}/files/${fileId}/download`,
       { responseType: 'blob' },
@@ -214,6 +224,27 @@ export const projectsApi = {
     const response = await apiClient.get<ProjectCatalogPage>(
       '/public/projects',
       { params, signal },
+    )
+    return response.data
+  },
+
+  async searchSemantic(
+    query: ProjectSemanticQuery,
+    signal?: AbortSignal,
+  ): Promise<ProjectSemanticMatch[]> {
+    const response = await apiClient.get<{ items: ProjectSemanticMatch[] }>(
+      '/public/projects/semantic-search',
+      { params: query, signal },
+    )
+    return response.data.items
+  },
+
+  async getRecommendations(
+    signal?: AbortSignal,
+  ): Promise<ProjectRecommendationResponse> {
+    const response = await apiClient.get<ProjectRecommendationResponse>(
+      '/projects/recommendations',
+      { signal },
     )
     return response.data
   },
@@ -296,10 +327,7 @@ export const projectsApi = {
     return response.data
   },
 
-  async downloadPublicFile(
-    projectId: string,
-    fileId: string,
-  ): Promise<Blob> {
+  async downloadPublicFile(projectId: string, fileId: string): Promise<Blob> {
     const response = await apiClient.get<Blob>(
       `/public/projects/${projectId}/files/${fileId}/download`,
       { responseType: 'blob' },

@@ -1,4 +1,4 @@
-import type { UserRole } from '../../authentication/domain/authentication-repository.js';
+import type { UserRole } from '../../../common/domain/user-role.js';
 
 export type ProjectReportReason =
   | 'SPAM'

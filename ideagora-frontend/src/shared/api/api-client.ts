@@ -1,5 +1,5 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
-import type { AuthSession } from '../../features/auth/types/auth-types'
+import { notifySessionExpired } from '../auth/session-expiration'
 
 let accessToken: string | null = null
 let refreshPromise: Promise<string> | null = null
@@ -24,6 +24,7 @@ apiClient.interceptors.response.use(
       return Promise.reject(error)
     }
 
+    const requestAccessToken = accessToken
     const request = error.config as
       | (InternalAxiosRequestConfig & { _retry?: boolean })
       | undefined
@@ -33,7 +34,7 @@ apiClient.interceptors.response.use(
 
     request._retry = true
     refreshPromise ??= apiClient
-      .post<AuthSession>('/auth/refresh')
+      .post<{ accessToken: string }>('/auth/refresh')
       .then(({ data }) => {
         setAccessToken(data.accessToken)
         return data.accessToken
@@ -47,7 +48,10 @@ apiClient.interceptors.response.use(
       request.headers.Authorization = `Bearer ${refreshedToken}`
       return apiClient(request)
     } catch (refreshError) {
-      setAccessToken(null)
+      if (requestAccessToken && accessToken === requestAccessToken) {
+        setAccessToken(null)
+        notifySessionExpired()
+      }
       return Promise.reject(refreshError)
     }
   },

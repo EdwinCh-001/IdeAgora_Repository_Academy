@@ -1,18 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  PROJECT_REPOSITORY,
+  PROJECT_LIFECYCLE_REPOSITORY,
   type ProjectActor,
-  type ProjectRepository,
+  type ProjectLifecycleRepository,
 } from '../domain/project-repository.js';
-import { ProjectFileStorage } from '../infrastructure/project-file.storage.js';
+import {
+  PROJECT_FILE_STORAGE,
+  type ProjectFileStoragePort,
+} from './ports/project-file-storage.port.js';
 import { throwProjectFailure } from './project-error.util.js';
 
 @Injectable()
 export class DeleteProjectUseCase {
   constructor(
-    @Inject(PROJECT_REPOSITORY)
-    private readonly repository: ProjectRepository,
-    private readonly storage: ProjectFileStorage,
+    @Inject(PROJECT_LIFECYCLE_REPOSITORY)
+    private readonly repository: ProjectLifecycleRepository,
+    @Inject(PROJECT_FILE_STORAGE)
+    private readonly storage: ProjectFileStoragePort,
   ) {}
 
   async execute(actor: ProjectActor, projectId: string) {

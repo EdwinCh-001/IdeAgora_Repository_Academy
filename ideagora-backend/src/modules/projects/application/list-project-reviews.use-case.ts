@@ -1,15 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  PROJECT_REPOSITORY,
-  type ProjectRepository,
+  PROJECT_REVIEW_REPOSITORY,
+  type ProjectReviewRepository,
 } from '../domain/project-repository.js';
 import { throwProjectFailure } from './project-error.util.js';
 
 @Injectable()
 export class ListProjectReviewsUseCase {
   constructor(
-    @Inject(PROJECT_REPOSITORY)
-    private readonly repository: ProjectRepository,
+    @Inject(PROJECT_REVIEW_REPOSITORY)
+    private readonly repository: ProjectReviewRepository,
   ) {}
 
   async execute(actorId: string, projectId: string) {

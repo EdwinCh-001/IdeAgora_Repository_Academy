@@ -1,5 +1,5 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import type { UserRole } from '../../authentication/domain/authentication-repository.js';
+import type { UserRole } from '../../../common/domain/user-role.js';
 import {
   ANALYTICS_REPOSITORY,
   type AnalyticsRepository,

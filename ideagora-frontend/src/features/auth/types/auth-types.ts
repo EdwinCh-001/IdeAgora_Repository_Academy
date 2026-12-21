@@ -1,17 +1,8 @@
-export type UserRole = 'ADMIN_GLOBAL' | 'ADMIN_LOCAL' | 'STUDENT' | 'DIRECTOR'
-
-export interface AuthenticatedUser {
-  id: string
-  email: string
-  firstName: string
-  lastName: string
-  role: UserRole
-}
-
-export interface AuthSession {
-  accessToken: string
-  user: AuthenticatedUser
-}
+export type {
+  AuthenticatedUser,
+  AuthSession,
+  UserRole,
+} from '../../../entities/user'
 
 export interface RegistrationOptions {
   university: {

@@ -1,16 +1,20 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  PROJECT_REPOSITORY,
-  type ProjectRepository,
+  PROJECT_FILE_REPOSITORY,
+  type ProjectFileRepository,
 } from '../domain/project-repository.js';
-import { ProjectFileStorage } from '../infrastructure/project-file.storage.js';
+import {
+  PROJECT_FILE_STORAGE,
+  type ProjectFileStoragePort,
+} from './ports/project-file-storage.port.js';
 
 @Injectable()
 export class DownloadProjectFileUseCase {
   constructor(
-    @Inject(PROJECT_REPOSITORY)
-    private readonly repository: ProjectRepository,
-    private readonly storage: ProjectFileStorage,
+    @Inject(PROJECT_FILE_REPOSITORY)
+    private readonly repository: ProjectFileRepository,
+    @Inject(PROJECT_FILE_STORAGE)
+    private readonly storage: ProjectFileStoragePort,
   ) {}
 
   async execute(actorId: string, projectId: string, fileId: string) {

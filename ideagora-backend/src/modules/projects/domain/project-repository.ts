@@ -1,4 +1,4 @@
-import type { UserRole } from '../../authentication/domain/authentication-repository.js';
+import type { UserRole } from '../../../common/domain/user-role.js';
 
 export type ProjectStatus =
   | 'DRAFT'
@@ -18,16 +18,10 @@ export type ProjectInvitationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 export type ProjectInvitationDecision = 'ACCEPT' | 'REJECT';
 
 export type ProjectReviewDecision =
-  | 'APPROVED'
-  | 'CHANGES_REQUESTED'
-  | 'REJECTED';
+  'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED';
 
 export type ProjectFeedbackCategory =
-  | 'DOCUMENTATION'
-  | 'CONTENT'
-  | 'METHODOLOGY'
-  | 'RESULTS'
-  | 'TECHNICAL';
+  'DOCUMENTATION' | 'CONTENT' | 'METHODOLOGY' | 'RESULTS' | 'TECHNICAL';
 
 export type ProjectPublicationAction = 'PUBLISH' | 'HIDE';
 
@@ -127,8 +121,7 @@ export type ProjectFailureReason =
   | 'INVALID_CAREER';
 
 export type ProjectResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; reason: ProjectFailureReason };
+  { ok: true; value: T } | { ok: false; reason: ProjectFailureReason };
 
 export interface ProjectMember {
   id: string;
@@ -231,6 +224,14 @@ export interface ProjectReview {
   reviewer: ProjectPerson;
 }
 
+export interface ProjectActivityEvent {
+  id: string;
+  action: string;
+  actorId: string | null;
+  actorName: string;
+  createdAt: Date;
+}
+
 export interface CreateProjectInput {
   actor: ProjectActor;
   scope: ProjectAcademicScope;
@@ -264,15 +265,15 @@ export interface ProjectRepository {
     facultyId: string | null,
     careerId: string | null,
   ): Promise<ProjectAcademicScopeResult>;
-  createProject(input: CreateProjectInput): Promise<ProjectResult<ProjectDetail>>;
+  createProject(
+    input: CreateProjectInput,
+  ): Promise<ProjectResult<ProjectDetail>>;
   listProjectsForUser(userId: string): Promise<ProjectSummary[]>;
   findProjectForActor(
     actorId: string,
     projectId: string,
   ): Promise<ProjectDetail | null>;
-  findProjectForPublic(
-    projectId: string,
-  ): Promise<PublicProjectDetail | null>;
+  findProjectForPublic(projectId: string): Promise<PublicProjectDetail | null>;
   listPublicProjects(
     filters: ProjectCatalogFilters,
   ): Promise<ProjectCatalogPage>;
@@ -362,6 +363,12 @@ export interface ProjectRepository {
     description: string | null;
     now: Date;
   }): Promise<ProjectResult<ProjectFileRecord>>;
+  deleteFile(input: {
+    actor: ProjectActor;
+    projectId: string;
+    fileId: string;
+    now: Date;
+  }): Promise<ProjectResult<{ storagePaths: string[] }>>;
   listFiles(
     actorId: string,
     projectId: string,
@@ -404,8 +411,98 @@ export interface ProjectRepository {
     actorId: string,
     projectId: string,
   ): Promise<ProjectResult<ProjectReview[]>>;
+  listProjectActivity(
+    actorId: string,
+    projectId: string,
+  ): Promise<ProjectResult<ProjectActivityEvent[]>>;
 }
 
+export type ProjectCatalogRepository = Pick<
+  ProjectRepository,
+  | 'resolveAcademicScope'
+  | 'createProject'
+  | 'listProjectsForUser'
+  | 'findProjectForActor'
+  | 'findProjectForPublic'
+  | 'listPublicProjects'
+  | 'listPublicProjectFilters'
+>;
+
+export type ProjectLifecycleRepository = Pick<
+  ProjectRepository,
+  | 'resolveAcademicScope'
+  | 'updateProject'
+  | 'deleteProject'
+  | 'submitProject'
+  | 'changePublication'
+>;
+
+export type ProjectInteractionRepository = Pick<
+  ProjectRepository,
+  | 'findProjectInteraction'
+  | 'setProjectLike'
+  | 'setProjectFavorite'
+  | 'listFavoriteProjects'
+  | 'listLikedProjects'
+  | 'registerProjectView'
+  | 'registerProjectDownload'
+>;
+
+export type ProjectCollaborationRepository = Pick<
+  ProjectRepository,
+  | 'inviteParticipant'
+  | 'listProjectInvitations'
+  | 'listInvitationsForUser'
+  | 'cancelInvitation'
+  | 'respondToInvitation'
+  | 'listMembers'
+  | 'removeMember'
+>;
+
+export type ProjectFileRepository = Pick<
+  ProjectRepository,
+  | 'createFile'
+  | 'createFileVersion'
+  | 'deleteFile'
+  | 'listFiles'
+  | 'listFileVersions'
+  | 'findFileForDownload'
+  | 'findPublicFileForDownload'
+>;
+
+export type ProjectFeedbackRepository = Pick<
+  ProjectRepository,
+  'addFeedback' | 'listFeedback'
+>;
+
+export type ProjectReviewRepository = Pick<
+  ProjectRepository,
+  'addReview' | 'listReviews'
+>;
+
+export type ProjectActivityRepository = Pick<
+  ProjectRepository,
+  'listProjectActivity'
+>;
+
 export const PROJECT_REPOSITORY = Symbol('PROJECT_REPOSITORY');
+export const PROJECT_CATALOG_REPOSITORY = Symbol('PROJECT_CATALOG_REPOSITORY');
+export const PROJECT_LIFECYCLE_REPOSITORY = Symbol(
+  'PROJECT_LIFECYCLE_REPOSITORY',
+);
+export const PROJECT_INTERACTION_REPOSITORY = Symbol(
+  'PROJECT_INTERACTION_REPOSITORY',
+);
+export const PROJECT_COLLABORATION_REPOSITORY = Symbol(
+  'PROJECT_COLLABORATION_REPOSITORY',
+);
+export const PROJECT_FILE_REPOSITORY = Symbol('PROJECT_FILE_REPOSITORY');
+export const PROJECT_FEEDBACK_REPOSITORY = Symbol(
+  'PROJECT_FEEDBACK_REPOSITORY',
+);
+export const PROJECT_REVIEW_REPOSITORY = Symbol('PROJECT_REVIEW_REPOSITORY');
+export const PROJECT_ACTIVITY_REPOSITORY = Symbol(
+  'PROJECT_ACTIVITY_REPOSITORY',
+);
 export const PROJECT_MEMBER_LIMIT = 5;
 export const PROJECT_FILE_LIMIT = 5;

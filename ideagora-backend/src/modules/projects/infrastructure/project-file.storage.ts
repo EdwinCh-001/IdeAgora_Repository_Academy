@@ -8,20 +8,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { SavedProjectFile } from '../domain/project-repository.js';
-
-export const MAX_PROJECT_FILE_SIZE = 10 * 1024 * 1024;
-
-export const PROJECT_FILE_INTERCEPTOR_LIMITS = {
-  fileSize: MAX_PROJECT_FILE_SIZE,
-  files: 1,
-};
-
-export interface UploadedProjectFile {
-  originalname: string;
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}
+import { MAX_PROJECT_FILE_SIZE } from '../application/ports/project-file-storage.port.js';
+import type {
+  ProjectFileStoragePort,
+  UploadedProjectFile,
+} from '../application/ports/project-file-storage.port.js';
 
 interface DetectedFileType {
   mimeType: string;
@@ -35,7 +26,7 @@ const PNG_SIGNATURE = Buffer.from([
 ]);
 
 @Injectable()
-export class ProjectFileStorage {
+export class ProjectFileStorage implements ProjectFileStoragePort {
   private readonly directory: string;
 
   constructor(config: ConfigService) {

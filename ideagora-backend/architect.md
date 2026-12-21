@@ -4,24 +4,24 @@
 
 ## 1. Estado del producto
 
-IdeAgora es una aplicación web con frontend React independiente y API NestJS. El backend implementa autenticación y cuentas, gestión de universidades y estructura académica, administración de usuarios, perfiles profesionales de directores y el ciclo de proyectos: colaboración, invitaciones, archivos versionados, retroalimentación, revisión y publicación. El frontend consume esos flujos desde el catálogo público, detalle, proyectos propios, espacio de colaboración, favoritos e invitaciones.
+IdeAgora es una aplicación web con frontend React independiente y API NestJS. El backend implementa autenticación y cuentas, gestión de universidades y estructura académica, administración de usuarios, perfiles profesionales de directores, moderación, notificaciones, analítica y el ciclo de proyectos: colaboración, invitaciones, archivos versionados, retroalimentación, revisión, publicación y descubrimiento semántico. El frontend consume esos flujos desde el catálogo público, detalle, proyectos propios, espacio de colaboración, favoritos, invitaciones y recomendaciones.
 
-Denuncias, moderación, notificaciones y analítica continúan como trabajo futuro. El historial de versiones de archivos está disponible en la API; la interfaz aún no expone una vista dedicada de ese historial.
+El historial de versiones de archivos está disponible en la API y en el espacio de colaboración del frontend.
 
 ## 2. Stack y herramientas confirmados
 
-| Área | Implementación actual |
-|---|---|
-| Backend | Node.js, TypeScript, NestJS 12, Express mediante `@nestjs/platform-express` |
-| Persistencia | PostgreSQL, Prisma 6; esquema en `prisma/schema.prisma`, cliente generado en `generated/prisma` |
-| Frontend | React 19, TypeScript, Vite |
-| Formularios | React Hook Form y Zod |
-| HTTP del frontend | Axios, cliente compartido en `src/shared/api/api-client.ts` |
-| UI | CSS propio; Lucide React y Framer Motion. No se usa Tailwind ni una estructura FSD completa |
-| Pruebas backend | Vitest; unitarias y de integración de repositorios según el módulo |
-| Calidad | `npm run build`, `npm run lint`, `npm test` en backend; `npm run build`, `npm run lint` en frontend |
+| Área              | Implementación actual                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| Backend           | Node.js, TypeScript, NestJS 12, Express mediante `@nestjs/platform-express`                         |
+| Persistencia      | PostgreSQL, Prisma 6; esquema en `prisma/schema.prisma`, cliente generado en `generated/prisma`     |
+| Frontend          | React 19, TypeScript, Vite                                                                          |
+| Formularios       | React Hook Form y Zod                                                                               |
+| HTTP del frontend | Axios, cliente compartido en `src/shared/api/api-client.ts`                                         |
+| UI                | CSS propio; Lucide React y Framer Motion. Frontend organizado con capas FSD y APIs públicas por slice |
+| Pruebas           | Vitest en backend y frontend; Testing Library para componentes frontend                             |
+| Calidad           | `npm run build`, `npm run lint`, `npm test` en backend; `npm run build`, `npm run lint` en frontend |
 
-No hay router dedicado: `src/App.tsx` resuelve las rutas actuales con `window.location.pathname` y navegación mediante History API. No asumir que existen `app/router`, `pages/`, `entities/` o capas del frontend no presentes en el código.
+No hay router dedicado: `src/app/App.tsx` compone las páginas, `src/app/navigation/route-resolution.ts` resuelve rutas por rol y `src/shared/navigation/use-browser-navigation.ts` sincroniza navegación, historial y `popstate`.
 
 ## 3. Estructura existente
 
@@ -31,37 +31,49 @@ No hay router dedicado: `src/App.tsx` resuelve las rutas actuales con `window.lo
 ideagora-backend/src/
 ├── main.ts                  # NestFactory, CORS, cookies y ValidationPipe global
 ├── app.module.ts            # Config, observabilidad, Prisma y módulos de producto
-├── common/                  # guards JWT/roles, request autenticado y suspensión temporal
+├── common/                  # contratos compartidos, guards JWT/roles y seguridad
 ├── config/
 ├── modules/
-│   ├── authentication/
-│   ├── universities/        # universidades, sedes, dominios y estructura académica
-│   ├── administration/      # gestión/suspensión de usuarios
+│   ├── authentication/      # sesión, registro y verificación
+│   ├── universities/        # universidades, sedes y estructura académica
+│   ├── administration/     # gestión/suspensión de usuarios
 │   ├── profiles/            # perfil profesional y revisión de directores
-│   └── projects/            # proyectos, colaboración, archivos, revisión y publicación
+│   ├── projects/            # catálogo, colaboración, archivos y revisión
+│   ├── users/               # perfil propio y avatar
+│   ├── moderation/          # denuncias y moderación
+│   ├── analytics/
+│   ├── notifications/
+│   └── email/               # correo transaccional y outbox
 └── prisma/                  # servicio, módulo y bootstrap del primer admin global
 ```
 
-Los módulos siguen, de forma pragmática, los segmentos `domain`, `application`, `infrastructure`/`infraestructure` y `presentation`. Los controladores son la capa HTTP de NestJS y los repositorios Prisma implementan interfaces del dominio. Algunas carpetas conservan el nombre histórico `infraestructure`; no renombrarlas como parte de una funcionalidad ordinaria.
+Cada módulo es un contexto delimitado con casos de uso independientes y adaptadores de presentación e infraestructura. Los controladores son la capa HTTP; los repositorios Prisma y los almacenes de archivos viven en infraestructura. Los puertos de almacenamiento de proyectos, perfiles de director y fotos administrativas están bajo `application/ports`. En proyectos, los casos de uso consumen contratos estrechos por capacidad; los proveedores de casos de uso y de infraestructura mantienen el cableado fuera de esos casos.
+
+La prueba `src/architecture/architecture-boundaries.spec.ts` impide imports de infraestructura desde `domain`/`application` y dependencias de Nest desde `domain`. La separación es pragmática, no Clean Architecture pura todavía: algunos casos de uso conservan decoradores DI y excepciones de Nest. La aplicación debe seguir usando puertos para dependencias externas y evitar nuevas dependencias de dominio hacia frameworks. La composición permanece en módulos Nest.
 
 ### Frontend
 
 ```text
 ideagora-frontend/src/
-├── App.tsx                  # restauración de sesión y selección de página/ruta
+├── app/                     # composición de páginas, sesión y resolución de rutas
+├── pages/                   # páginas agrupadas por segmento de ruta
+├── widgets/                 # layouts y composición de UI de página
+├── entities/user/           # sesión, usuario y roles
 ├── features/
-│   ├── auth/                # login, registro, verificación y aceptación de invitación admin
-│   ├── universities/        # universidades y estructura académica
-│   ├── administration/     # gestión de usuarios
-│   ├── profiles/            # hoja de vida y revisión de directores
-│   ├── projects/            # catálogo/detalle, CRUD propio, favoritos, invitaciones y colaboración
-│   └── home/                # bienvenida, inicio, exploración y quiénes somos
+│   ├── auth/                # acceso, registro y recuperación
+│   ├── projects/            # catálogo, colaboración y gestión de proyectos
+│   └── ...                  # universidades, perfiles, administración y comunidad
 └── shared/
     ├── api/                 # Axios y gestión del access token
-    └── ui/                  # layouts públicos/privados, workspace administrativo, temas y fondos
+    ├── auth/                # notificación de expiración de sesión
+    ├── navigation/          # History API y sincronización de rutas
+    ├── styles/              # estilos globales
+    └── ui/                  # componentes de interfaz reutilizables
 ```
 
-Las funcionalidades se agrupan por área y contienen páginas, API, tipos y esquemas. Mantener ese patrón existente; una migración a FSD formal requiere una tarea independiente.
+La dirección de dependencias permitida es `app → pages/widgets/features/entities/shared`, `pages → widgets/features/entities/shared`, `widgets → features/entities/shared`, `features → entities/shared`, `entities → shared`, y `shared → shared` (además de paquetes externos). Las páginas y widgets exponen sus slices mediante `index.ts`; las features exponen APIs públicas. `src/app/architecture.test.ts` verifica esta dirección y bloquea imports profundos entre capas/slices en código de producción. Los tests pueden referenciar implementaciones internas para mocks.
+
+Las páginas coordinan la composición de una ruta; los workflows con estado o reglas específicas permanecen en `features/<slice>`, y la infraestructura de interfaz compartida vive en `shared`. El frontend continúa usando navegación manual mediante History API; no hay router dedicado.
 
 ## 4. Backend: dependencias y reglas
 
@@ -72,28 +84,35 @@ Las funcionalidades se agrupan por área y contienen páginas, API, tipos y esqu
 - Registrar acciones administrativas en `audit_logs`; no guardar contraseñas, tokens completos ni secretos en logs.
 - Mantener persistencia/consultas existentes y sus transacciones. Añadir abstracciones solo cuando exista una necesidad concreta.
 - Los errores deben conservar el comportamiento HTTP existente; si se modifica su formato, coordinarlo con el cliente Axios y las pantallas que lo presentan.
+- Los casos de uso deben expresar una operación de negocio; extraerlos cuando un flujo coordine persistencia o varios adaptadores, no para envolver cada llamada trivial.
+- Los módulos no deben importar repositorios o adaptadores internos de otros módulos. Para integración entre contextos, exponer una API de aplicación pequeña, como `authentication.api.ts`, o un puerto explícito.
+- El descubrimiento semántico usa puertos neutrales y adaptadores Ollama/pgvector. `embeddinggemma` genera vectores de 768 dimensiones; la primera búsqueda o recomendación sincroniza los proyectos publicados cuyo contenido o modelo cambió.
+- En el frontend, el cliente HTTP no controla estado React. Los eventos de ciclo de sesión se comunican mediante el servicio compartido de expiración y los suscriptores de la aplicación actualizan la sesión.
 
 ## 5. API realmente disponible
 
 El backend **no** configura prefijo global `/api/v1`; las rutas actuales son relativas a la raíz del servidor:
 
-| Área | Rutas principales |
-|---|---|
-| Sesión y registro | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/register`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/accept-admin-invitation`; `GET /auth/registration-options` |
-| Universidades (admin global) | `GET /universities`, `GET /universities/:id`, `POST /universities`, `PUT /universities/:id`, `DELETE /universities/:id`, `POST /universities/:id/reactivate`, invitaciones y reenvío bajo `/universities/:id/administrators` |
-| Foto de administrador | `POST /universities/admin-profile-photos`; consulta pública de archivos bajo `/public/admin-profile-photos/:filename` |
-| Estructura académica (admin local) | `GET /academic-structure`, operaciones `POST`/`PUT` de facultades y carreras, y `PATCH` de sus estados |
-| Usuarios (admin global/local según ámbito) | `GET /administration/users`, `POST /administration/users/:id/suspension`, `POST /administration/users/:id/reactivation` |
-| Perfil de director | `GET`/`PUT /profiles/me`, carga y descarga de documentos en `/profiles/me/documents` |
-| Revisión de perfil (admin local) | `GET /profiles/review-queue`, `PATCH /profiles/:profileId/review` y descarga autorizada de documentos de revisión |
-| Proyectos (estudiante/director) | `GET`/`POST /projects`, `GET`/`PUT`/`DELETE /projects/:projectId`, `POST /projects/:projectId/submit`, `/publish` y `/hide` |
-| Colaboración | `GET`/`DELETE` de `/projects/:projectId/members`, `GET`/`POST`/`DELETE` de `/projects/:projectId/invitations`, `GET /invitations` y `POST /invitations/:invitationId/respond` |
-| Archivos de proyecto | `POST`/`GET /projects/:projectId/files`, `POST`/`GET /projects/:projectId/files/:fileId/versions` y descarga autenticada en `/projects/:projectId/files/:fileId/download` |
-| Retroalimentación y revisión | `GET`/`POST /projects/:projectId/feedback`, `GET`/`POST /projects/:projectId/reviews` (revisión solo `DIRECTOR` asignado) |
-| Catálogo público | `GET /public/projects` con `q`, `universityId`, `campusId`, `facultyId`, `careerId`, `keyword`, `page`, `pageSize` y `sort` |
-| Interacción | `GET /projects/:projectId/interaction`, `POST`/`DELETE /projects/:projectId/like`, `POST`/`DELETE /projects/:projectId/favorite`, `GET /projects/me/likes` y `GET /projects/me/favorites` |
-| Detalle público | `GET /public/projects/:projectId` y descarga autenticada en `/public/projects/:projectId/files/:fileId/download` |
-| Filtros del catálogo | `GET /public/projects/filters` devuelve opciones académicas con proyectos publicados |
+| Área                                       | Rutas principales                                                                                                                                                                                                            |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sesión y registro                          | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/register`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/accept-admin-invitation`; `GET /auth/registration-options`                                  |
+| Universidades (admin global)               | `GET /universities`, `GET /universities/:id`, `POST /universities`, `PUT /universities/:id`, `DELETE /universities/:id`, `POST /universities/:id/reactivate`, invitaciones y reenvío bajo `/universities/:id/administrators` |
+| Foto de administrador                      | `POST /universities/admin-profile-photos`; consulta pública de archivos bajo `/public/admin-profile-photos/:filename`                                                                                                        |
+| Estructura académica (admin local)         | `GET /academic-structure`, operaciones `POST`/`PUT` de facultades y carreras, y `PATCH` de sus estados                                                                                                                       |
+| Usuarios (admin global/local según ámbito) | `GET /administration/users`, `POST /administration/users/:id/suspension`, `POST /administration/users/:id/reactivation`                                                                                                      |
+| Perfil de director                         | `GET`/`PUT /profiles/me`, carga y descarga de documentos en `/profiles/me/documents`                                                                                                                                         |
+| Revisión de perfil (admin local)           | `GET /profiles/review-queue`, `PATCH /profiles/:profileId/review` y descarga autorizada de documentos de revisión                                                                                                            |
+| Proyectos (estudiante/director)            | `GET`/`POST /projects`, `GET`/`PUT`/`DELETE /projects/:projectId`, `POST /projects/:projectId/submit`, `/publish` y `/hide`; la eliminación requiere estado `HIDDEN`                                                         |
+| Colaboración                               | `GET`/`DELETE` de `/projects/:projectId/members`, `GET`/`POST`/`DELETE` de `/projects/:projectId/invitations`, `GET /invitations` y `POST /invitations/:invitationId/respond`                                                |
+| Archivos de proyecto                       | `POST`/`GET /projects/:projectId/files`, `DELETE /projects/:projectId/files/:fileId` (elimina el grupo y sus versiones), `POST`/`GET /projects/:projectId/files/:fileId/versions` y descarga autenticada                          |
+| Retroalimentación y revisión               | `GET`/`POST /projects/:projectId/feedback`, `GET`/`POST /projects/:projectId/reviews` (revisión solo `DIRECTOR` asignado)                                                                                                    |
+| Historial del proyecto                     | `GET /projects/:projectId/activity` devuelve eventos de auditoría solo a participantes autorizados                                                                                                                           |
+| Catálogo público                           | `GET /public/projects` con `q`, `universityId`, `campusId`, `facultyId`, `careerId`, `keyword`, `page`, `pageSize` y `sort`                                                                                                  |
+| Interacción                                | `GET /projects/:projectId/interaction`, `POST`/`DELETE /projects/:projectId/like`, `POST`/`DELETE /projects/:projectId/favorite`, `GET /projects/me/likes` y `GET /projects/me/favorites`                                    |
+| Detalle público                            | `GET /public/projects/:projectId` y descarga autenticada en `/public/projects/:projectId/files/:fileId/download`                                                                                                             |
+| Filtros del catálogo                       | `GET /public/projects/filters` devuelve opciones académicas con proyectos publicados                                                                                                                                         |
+| Búsqueda semántica                         | `GET /public/projects/semantic-search?q=...` con filtros académicos opcionales y límite de resultados                                                                                                                       |
+| Recomendaciones                            | `GET /projects/recommendations` (estudiante/director autenticado); usa intereses y contexto académico, y excluye proyectos propios o en los que participa                                                                   |
 
 Los roles, límites y estado de cada ruta se definen en los controladores y casos de uso; consultar el código antes de alterar este inventario. El frontend usa `VITE_API_URL` (por defecto `http://localhost:3000`) y cookies `HttpOnly` para refresh.
 
@@ -118,28 +137,28 @@ El esquema Prisma vigente incluye universidades, sedes, dominios, facultades, ca
 
 ## 7. Frontend: rutas y responsabilidades
 
-Las rutas activas se resuelven desde `src/App.tsx`:
+Las rutas activas se resuelven desde `src/app/App.tsx`:
 
-| Ruta | Pantalla/permiso |
-|---|---|
-| `/` | bienvenida pública |
-| `/login` | inicio de sesión; comparte el formulario con entradas bajo `/admin` |
-| `/register` | registro público de estudiante |
-| `/explorar` (`/projects`) | catálogo público con búsqueda, filtros académicos, orden, favoritos y likes |
-| `/proyectos/:id` (`/projects/:id`) | detalle público, equipo, archivos y descarga protegida |
-| `/mis-proyectos` | proyectos creados y participaciones aceptadas; edición y transiciones disponibles solo para el dueño |
-| `/mis-proyectos/:id` | espacio privado: equipo, invitaciones, archivos, retroalimentación y revisión |
-| `/favoritos` | proyectos publicados guardados por el usuario |
-| `/invitaciones` | invitaciones propias con opción de aceptar o rechazar |
-| `/home` | inicio de estudiante/director |
-| `/admin/global` | gestión de universidades para admin global |
-| `/admin/university` | estructura académica para admin local |
-| `/admin/users` | administración de usuarios para roles admin |
-| `/admin/director-reviews` | revisión de perfiles para admin local |
-| `/director/profile` | hoja de vida para director |
-| query `?verify=...` / `?admin-setup=...` | verificar correo / aceptar invitación de admin |
+| Ruta                                     | Pantalla/permiso                                                                                     |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `/`                                      | bienvenida pública                                                                                   |
+| `/login`                                 | inicio de sesión; comparte el formulario con entradas bajo `/admin`                                  |
+| `/register`                              | registro público de estudiante                                                                       |
+| `/explorar` (`/projects`)                | catálogo público con búsqueda, filtros académicos, orden, favoritos y likes                          |
+| `/proyectos/:id` (`/projects/:id`)       | detalle público, equipo, archivos y descarga protegida                                               |
+| `/mis-proyectos`                         | proyectos creados y participaciones aceptadas; edición y transiciones disponibles solo para el dueño |
+| `/mis-proyectos/:id`                     | espacio privado tipo repositorio: resumen, pestaña principal Trabajar, equipo, actividad y análisis  |
+| `/favoritos`                             | proyectos publicados guardados por el usuario                                                        |
+| `/invitaciones`                          | invitaciones propias con opción de aceptar o rechazar                                                |
+| `/home`                                  | inicio de estudiante/director                                                                        |
+| `/admin/global`                          | gestión de universidades para admin global                                                           |
+| `/admin/university`                      | estructura académica para admin local                                                                |
+| `/admin/users`                           | administración de usuarios para roles admin                                                          |
+| `/admin/director-reviews`                | revisión de perfiles para admin local                                                                |
+| `/director/profile`                      | hoja de vida para director                                                                           |
+| query `?verify=...` / `?admin-setup=...` | verificar correo / aceptar invitación de admin                                                       |
 
-La app restaura la sesión al cargar, dirige por rol y mantiene el access token en memoria. Los formularios usan React Hook Form/Zod y llamadas Axios por API de feature. Los estilos viven en `App.css` e `index.css`; no añadir Tailwind ni un sistema de diseño paralelo como parte de una actualización de API.
+La app restaura la sesión al cargar, dirige por rol y mantiene el access token en memoria. La navegación usa `pushState` para destinos internos y actualiza la página ante `popstate`; la normalización de rutas es una función pura. Cuando falla el refresh después de una solicitud autenticada, el cliente notifica la expiración y la app limpia el usuario y lleva a login. Los formularios usan React Hook Form/Zod y llamadas Axios por API de feature. Los estilos viven en `App.css` e `index.css`; no añadir Tailwind ni un sistema de diseño paralelo como parte de una actualización de API.
 
 Los documentos de interfaz en la raíz (`design-public.md`, `design-admin.md`) mantienen la propuesta visual y su paleta como dirección de diseño. Alinear funcionalidades con el backend no autoriza a cambiar esa dirección, tokens, colores ni disposición aprobada.
 
@@ -147,12 +166,13 @@ Los documentos de interfaz en la raíz (`design-public.md`, `design-admin.md`) m
 
 Pendiente de implementar e integrar de extremo a extremo:
 
-- Vista de historial de versiones de archivos en el espacio de proyecto (el backend ya ofrece listado y descarga de versiones).
-- Denuncias, moderación de proyectos, notificaciones y analítica.
-- Recuperación de contraseña, salvo que se añada expresamente al alcance.
-- Router formal, separación FSD completa, suite de pruebas automatizadas del frontend y más pruebas e2e de API.
+- Router formal, separación FSD completa y más pruebas e2e de API.
 
-La búsqueda semántica/embeddings y pgvector son una posibilidad posterior; no hay puerto ni implementación activa que deba mantenerse como contrato hoy.
+### Búsqueda semántica y recomendaciones de proyectos — implementado
+
+La búsqueda textual sigue disponible como modo alternativo. La búsqueda semántica y las recomendaciones usan el proveedor local Ollama (`embeddinggemma`) y el índice vectorial pgvector. Los embeddings se regeneran bajo demanda cuando cambia el contenido publicado o el identificador de modelo; los proyectos que dejan de estar publicados se eliminan del índice. La API y la interfaz de Explorar ofrecen búsqueda semántica con filtros académicos, y estudiantes/directores reciben recomendaciones según sus intereses y contexto académico. Los usuarios sin datos de perfil útiles reciben una lista vacía con `profileReady: false`.
+
+La migración `20261221000000_project_semantic_discovery` crea la extensión `vector`, la tabla `project_embeddings` y su índice HNSW. Antes de usar esta función, el entorno debe tener pgvector instalado en PostgreSQL y Ollama con el modelo descargado. Configuración local: `ollama pull embeddinggemma`; revisar `OLLAMA_BASE_URL`, `OLLAMA_EMBEDDING_MODEL` y `OLLAMA_TIMEOUT_MS` en `.env`. Aplicar migraciones con `npm run db:deploy` desde `ideagora-backend`. El backend no instala pgvector por sí mismo y la primera consulta puede tardar mientras genera embeddings; no se ha aplicado esta migración a una base real.
 
 ## 9. Verificación y comandos
 
@@ -170,9 +190,10 @@ Desde `ideagora-frontend`:
 ```text
 npm run build
 npm run lint
+npm test
 ```
 
-No hay script de pruebas frontend definido actualmente. No declarar que una prueba de UI se ejecutó si no se ha incorporado una herramienta de pruebas.
+El frontend ejecuta Vitest y Testing Library desde `npm test`; no declarar pruebas e2e de navegador si no se han incorporado.
 
 ## 10. Criterios de cambios
 

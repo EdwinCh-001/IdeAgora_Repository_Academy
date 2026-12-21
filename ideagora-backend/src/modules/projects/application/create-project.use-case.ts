@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  PROJECT_REPOSITORY,
+  PROJECT_CATALOG_REPOSITORY,
   type ProjectActor,
-  type ProjectRepository,
+  type ProjectCatalogRepository,
 } from '../domain/project-repository.js';
 import { throwProjectFailure } from './project-error.util.js';
 
@@ -17,8 +17,8 @@ export interface CreateProjectCommand {
 @Injectable()
 export class CreateProjectUseCase {
   constructor(
-    @Inject(PROJECT_REPOSITORY)
-    private readonly repository: ProjectRepository,
+    @Inject(PROJECT_CATALOG_REPOSITORY)
+    private readonly repository: ProjectCatalogRepository,
   ) {}
 
   async execute(actor: ProjectActor, command: CreateProjectCommand) {

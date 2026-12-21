@@ -5,16 +5,18 @@ import {
   type DirectorProfileRepository,
 } from '../domain/director-profile-repository.js';
 import {
-  DirectorDocumentStorage,
+  DIRECTOR_DOCUMENT_STORAGE,
+  type DirectorDocumentStoragePort,
   type UploadedPdfFile,
-} from '../infrastructure/director-document.storage.js';
+} from './ports/director-document-storage.port.js';
 
 @Injectable()
 export class UploadDirectorDocumentUseCase {
   constructor(
     @Inject(DIRECTOR_PROFILE_REPOSITORY)
     private readonly repository: DirectorProfileRepository,
-    private readonly storage: DirectorDocumentStorage,
+    @Inject(DIRECTOR_DOCUMENT_STORAGE)
+    private readonly storage: DirectorDocumentStoragePort,
   ) {}
 
   async execute(

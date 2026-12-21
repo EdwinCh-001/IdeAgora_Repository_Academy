@@ -7,11 +7,13 @@ import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   AUTHENTICATION_REPOSITORY,
-  PASSWORD_HASHER,
-  type AuthenticatedUser,
   type AuthenticationRepository,
-  type PasswordHasher,
 } from '../domain/authentication-repository.js';
+import type { AuthenticatedUser } from '../../../common/domain/authenticated-user.js';
+import {
+  PASSWORD_HASHER,
+  type PasswordHasher,
+} from '../../../common/security/password-hasher.js';
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;

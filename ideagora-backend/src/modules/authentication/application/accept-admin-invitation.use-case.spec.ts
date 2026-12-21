@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import type {
   AuthenticationRepository,
-  PasswordHasher,
 } from '../domain/authentication-repository.js';
+import type { PasswordHasher } from '../../../common/security/password-hasher.js';
 import { AcceptAdminInvitationUseCase } from './accept-admin-invitation.use-case.js';
 
 describe('AcceptAdminInvitationUseCase', () => {

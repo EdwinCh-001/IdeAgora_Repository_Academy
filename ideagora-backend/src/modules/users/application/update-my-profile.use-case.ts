@@ -10,9 +10,10 @@ import {
   type UserProfileRepository,
 } from '../domain/user-profile-repository.js';
 import {
-  ProfileAvatarStorage,
+  PROFILE_AVATAR_STORAGE,
+  type ProfileAvatarStoragePort,
   type UploadedAvatarFile,
-} from '../infrastructure/profile-avatar.storage.js';
+} from './ports/profile-avatar-storage.port.js';
 
 export interface UpdateMyProfileCommand {
   firstName?: string;
@@ -27,7 +28,8 @@ export class UpdateMyProfileUseCase {
   constructor(
     @Inject(USER_PROFILE_REPOSITORY)
     private readonly repository: UserProfileRepository,
-    private readonly avatarStorage: ProfileAvatarStorage,
+    @Inject(PROFILE_AVATAR_STORAGE)
+    private readonly avatarStorage: ProfileAvatarStoragePort,
   ) {}
 
   async execute(

@@ -3,8 +3,8 @@ import { UnauthorizedException } from '@nestjs/common';
 import type {
   AuthenticationRepository,
   LoginAccount,
-  PasswordHasher,
 } from '../domain/authentication-repository.js';
+import type { PasswordHasher } from '../../../common/security/password-hasher.js';
 import { LoginUserUseCase } from './login-user.use-case.js';
 
 const activeStudent: LoginAccount = {

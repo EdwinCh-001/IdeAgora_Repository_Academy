@@ -14,11 +14,12 @@ import {
 } from '../domain/university-repository.js';
 import { normalizeDomain } from './university-domain.util.js';
 import {
-  AUTHENTICATION_REPOSITORY,
+  IsEmailRegisteredUseCase,
+} from '../../authentication/authentication.api.js';
+import {
   PASSWORD_HASHER,
-  type AuthenticationRepository,
   type PasswordHasher,
-} from '../../authentication/domain/authentication-repository.js';
+} from '../../../common/security/password-hasher.js';
 
 export type InviteLocalAdministratorInput = Omit<
   LocalAdminInvitationDraft,
@@ -30,8 +31,7 @@ export class InviteLocalAdministratorsUseCase {
   constructor(
     @Inject(UNIVERSITY_REPOSITORY)
     private readonly universityRepository: UniversityRepository,
-    @Inject(AUTHENTICATION_REPOSITORY)
-    private readonly authenticationRepository: AuthenticationRepository,
+    private readonly isEmailRegistered: IsEmailRegisteredUseCase,
     @Inject(PASSWORD_HASHER)
     private readonly passwordHasher: PasswordHasher,
   ) {}
@@ -116,7 +116,7 @@ export class InviteLocalAdministratorsUseCase {
           'Carga una foto de perfil válida para cada administrador.',
         );
       }
-      if (await this.authenticationRepository.emailExists(email)) {
+      if (await this.isEmailRegistered.execute(email)) {
         throw new ConflictException(
           `El correo ${email} ya está asociado a una cuenta.`,
         );

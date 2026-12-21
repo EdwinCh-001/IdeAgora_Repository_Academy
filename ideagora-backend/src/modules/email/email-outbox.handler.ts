@@ -10,7 +10,7 @@ import {
   type EncryptedEmailOutboxPayload,
 } from './email-outbox-message.js';
 import { EmailOutboxPayloadCrypto } from './email-outbox-payload-crypto.js';
-import { SmtpVerificationEmailSender } from '../authentication/infraestructure/smtp-verification-email.sender.js';
+import { SmtpVerificationEmailSender } from './infrastructure/smtp-email.sender.js';
 
 @Injectable()
 export class EmailOutboxHandler {

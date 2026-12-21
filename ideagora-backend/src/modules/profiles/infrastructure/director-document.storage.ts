@@ -7,25 +7,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type {
+  DirectorDocumentStoragePort,
+  SavedDirectorDocument,
+  UploadedPdfFile,
+} from '../application/ports/director-document-storage.port.js';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const PDF_MIME_TYPE = 'application/pdf';
 
-export interface UploadedPdfFile {
-  originalname: string;
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}
-
-export interface SavedDirectorDocument {
-  storagePath: string;
-  fileName: string;
-  sizeBytes: number;
-}
-
 @Injectable()
-export class DirectorDocumentStorage {
+export class DirectorDocumentStorage implements DirectorDocumentStoragePort {
   private readonly directory: string;
 
   constructor(config: ConfigService) {

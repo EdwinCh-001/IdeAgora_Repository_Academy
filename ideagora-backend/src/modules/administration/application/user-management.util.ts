@@ -11,7 +11,7 @@ import type {
   UserManagementActor,
   UserManagementRepository,
 } from '../domain/user-management-repository.js';
-import type { PasswordHasher } from '../../authentication/domain/authentication-repository.js';
+import type { PasswordHasher } from '../../../common/security/password-hasher.js';
 
 export async function requireAdministrator(
   repository: UserManagementRepository,

@@ -1,14 +1,14 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  PROJECT_REPOSITORY,
-  type ProjectRepository,
+  PROJECT_CATALOG_REPOSITORY,
+  type ProjectCatalogRepository,
 } from '../domain/project-repository.js';
 
 @Injectable()
 export class GetProjectUseCase {
   constructor(
-    @Inject(PROJECT_REPOSITORY)
-    private readonly repository: ProjectRepository,
+    @Inject(PROJECT_CATALOG_REPOSITORY)
+    private readonly repository: ProjectCatalogRepository,
   ) {}
 
   async execute(actorId: string, projectId: string) {

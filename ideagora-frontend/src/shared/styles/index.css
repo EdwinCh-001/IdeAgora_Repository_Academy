@@ -1,0 +1,145 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Nunito+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  color-scheme: light;
+  --brand-50: #f0efff;
+  --brand-100: #dddcff;
+  --brand-200: #bcbcff;
+  --brand-600: #4b51b5;
+  --brand-700: #373f95;
+  --accent-300: #ffd0db;
+  --accent-500: #b92b4b;
+  --accent-600: #9e1d3d;
+  --canvas: #f5f7fb;
+  --card: #ffffff;
+  --line: #e3e7ef;
+  --line-strong: #d2d9e7;
+  --ink: #242a3b;
+  --muted: #667085;
+  --navy-800: #29385f;
+  --navy-900: #1d2948;
+  --navy-surface: #29385f;
+  --accent-ink: #451421;
+  --footer-bg: #202a48;
+  --success: #23896c;
+  --success-soft: #e5f4ef;
+  --danger: #b4233c;
+  --danger-soft: #fbe7eb;
+  --warning-soft: #fcf3df;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 16px rgb(0 0 0 / 0.05);
+  --shadow-soft: 0 14px 38px rgb(36 48 90 / 0.1);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --font-sans: 'Nunito', 'Nunito Sans', ui-sans-serif, system-ui,
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Nunito', 'Nunito Sans', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background: var(--canvas);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --brand-50: #211f3e;
+  --brand-100: #302d5b;
+  --brand-200: #494678;
+  --brand-600: #a5a9ff;
+  --brand-700: #c1c3ff;
+  --accent-300: #ffb9c9;
+  --accent-500: #c44560;
+  --accent-600: #de607b;
+  --canvas: #12141a;
+  --card: #1a202b;
+  --line: #2d3542;
+  --line-strong: #3c4656;
+  --ink: #edf1f8;
+  --muted: #a5afbe;
+  --navy-800: #d2ddfa;
+  --navy-900: #e1e8fc;
+  --navy-surface: #1b2342;
+  --accent-ink: #ffe3e9;
+  --footer-bg: #171c38;
+  --success: #78d6bb;
+  --success-soft: #1d302d;
+  --danger: #ff8da2;
+  --danger-soft: #3b2027;
+  --warning-soft: #33291a;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.2), 0 6px 16px rgb(0 0 0 / 0.24);
+  --shadow-soft: 0 16px 40px rgb(0 0 0 / 0.35);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--brand-600);
+  outline-offset: 2px;
+}
+
+::selection {
+  color: #fff;
+  background: var(--brand-600);
+}

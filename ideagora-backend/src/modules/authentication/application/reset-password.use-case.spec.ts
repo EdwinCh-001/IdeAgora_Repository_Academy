@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { ResetPasswordUseCase } from './reset-password.use-case.js';
 import type {
   AuthenticationRepository,
-  PasswordHasher,
   PasswordResetTokenRecord,
 } from '../domain/authentication-repository.js';
+import type { PasswordHasher } from '../../../common/security/password-hasher.js';
 
 function tokenRecord(
   overrides: Partial<PasswordResetTokenRecord> = {},

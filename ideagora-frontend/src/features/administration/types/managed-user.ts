@@ -1,5 +1,5 @@
-import type { UserRole } from '../../auth/types/auth-types'
-export type { UserRole } from '../../auth/types/auth-types'
+import type { UserRole } from '../../../entities/user'
+export type { UserRole } from '../../../entities/user'
 
 export type ManagedUserStatus =
   | 'ACTIVE'

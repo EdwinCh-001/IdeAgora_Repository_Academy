@@ -14,6 +14,9 @@
 - [x] Validación HTTP global y guards de JWT/roles.
 - [x] Scripts disponibles de build, lint y pruebas backend.
 - [x] Incorporar runner Vitest y pruebas automatizadas iniciales del frontend.
+- [x] Backend organizado por contextos, casos de uso y adaptadores; puertos de almacenamiento y prueba de límites arquitectónicos.
+- [x] Frontend reorganizado en capas FSD (`app`, `pages`, `widgets`, `entities`, `features`, `shared`) con APIs públicas y prueba de dependencias entre capas/slices.
+- [ ] Completar el aislamiento de Clean Architecture en backend: desacoplar los casos de uso de decoradores y excepciones de Nest.
 - [ ] Evaluar migración de rutas manuales de `App.tsx` a un router si el alcance futuro lo requiere.
 
 ### HU-001 — universidades y administración local
@@ -89,7 +92,11 @@
 - [x] Frontend: catálogo en `/explorar` (`/projects`) conectado, paginado, con búsqueda, filtros académicos y orden.
 - [x] Frontend: detalle público, likes y favoritos conectados a los endpoints.
 - [x] Frontend: lista de favoritos del usuario conectada a la API.
-- [ ] Implementar búsqueda semántica/embeddings; diferido por decisión del usuario, no habilitar `pgvector` todavía.
+- [x] Definir puertos neutrales para embeddings, índice vectorial, búsqueda semántica y recomendaciones.
+- [x] Backend: búsqueda semántica pública (`GET /public/projects/semantic-search`) y recomendaciones autenticadas (`GET /projects/recommendations`) usando Ollama local y pgvector.
+- [x] Backend: indexar proyectos publicados y regenerar embeddings cuando cambia el contenido o el modelo; excluir de recomendaciones proyectos propios o donde participa el usuario.
+- [x] Frontend: alternar entre búsqueda textual/semántica en `/explorar` y mostrar proyectos recomendados a estudiantes/directores.
+- [ ] Configurar el entorno de despliegue: instalar pgvector en PostgreSQL, instalar Ollama, descargar `embeddinggemma`, configurar variables y aplicar migraciones Prisma.
 
 ## Pendiente — proyectos y funciones de comunidad
 
@@ -140,11 +147,15 @@
 - [x] **Notificaciones internas (in-app):**
   - Backend: tabla/módulo de notificaciones persistentes disparadas por eventos clave (invitación recibida a proyecto, cambio de estado de revisión `APPROVED` / `CHANGES_REQUESTED` / `REJECTED`, validación de hoja de vida de director) con endpoints `GET /notifications` y `PATCH /notifications/:id/read`.
   - Frontend: indicador/campana de notificaciones en la barra superior con listado y marcado como leídas.
-- [ ] **Motor de búsqueda y recomendación semántica (`OE4` — `pgvector`, diferido por decisión del usuario):**
-  - Backend: habilitar extensión `pgvector` en PostgreSQL, generar embeddings de proyectos publicados (título, descripción, palabras clave, carrera) y de intereses del perfil del usuario, exponiendo búsqueda por similitud coseno y endpoint de proyectos recomendados (`GET /projects/recommendations`).
-  - Frontend: integrar resultados semánticos en `/explorar` y sección *"Recomendados para ti"* en el inicio del estudiante/director.
-- [x] **Historial de versiones de archivos (UI):**
-  - Frontend: agregar modal o desplegable por archivo en el espacio del proyecto para listar versiones anteriores y permitir su descarga desde los endpoints ya existentes.
+- [x] **Motor de búsqueda y recomendación semántica (`OE4` — Ollama local + `pgvector`):**
+  - [x] Backend: definir puertos de aplicación independientes del proveedor para generar embeddings, indexar, buscar y recomendar.
+  - [x] Backend: crear migración de pgvector, generar embeddings de proyectos publicados y perfiles, y exponer búsqueda coseno y recomendaciones.
+  - [x] Frontend: integrar búsqueda semántica en `/explorar` y sección *"Recomendados para ti"* en esa vista para estudiante/director.
+  - [x] Mantener búsqueda textual como alternativa; indexar/reindexar proyectos publicados bajo demanda según contenido y modelo.
+  - [ ] Configurar dependencias del entorno real y aplicar la migración; requiere pgvector instalado en PostgreSQL y Ollama con `embeddinggemma`.
+- [x] **Colaboración y gestión de archivos del proyecto:**
+  - Frontend: espacio tipo repositorio con vista principal Trabajar, invitación en modal centrado, resumen del proyecto, carga con descripción, reemplazo por nuevas versiones, historial, descarga, eliminación confirmada y vista previa amplia.
+  - Backend: eliminación autorizada y auditada de un archivo con todas sus versiones.
 - [ ] **Estabilización y calidad para entrega (`OE5` / `OE6`):**
   - [x] Generar y aplicar migraciones formales de Prisma (`migrate deploy`), con sincronización de la base local y migración idempotente para los contadores.
   - [x] Configurar runner de pruebas en `ideagora-frontend` (Vitest + Testing Library) y añadir pruebas de los flujos de recuperación.

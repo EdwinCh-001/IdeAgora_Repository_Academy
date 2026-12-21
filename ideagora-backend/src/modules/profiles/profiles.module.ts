@@ -10,6 +10,7 @@ import { SaveDirectorProfileUseCase } from './application/save-director-profile.
 import { UploadDirectorDocumentUseCase } from './application/upload-director-document.use-case.js';
 import { SubmitDirectorApplicationUseCase } from './application/submit-director-application.use-case.js';
 import { DIRECTOR_PROFILE_REPOSITORY } from './domain/director-profile-repository.js';
+import { DIRECTOR_DOCUMENT_STORAGE } from './application/ports/director-document-storage.port.js';
 import { DirectorDocumentStorage } from './infrastructure/director-document.storage.js';
 import { PrismaDirectorProfileRepository } from './infrastructure/prisma-director-profile.repository.js';
 import { DirectorProfileController } from './presentation/director-profile.controller.js';
@@ -30,6 +31,10 @@ import { RolesGuard } from '../../common/guards/roles.guard.js';
     ReviewDirectorProfileUseCase,
     DownloadReviewDirectorDocumentUseCase,
     DirectorDocumentStorage,
+    {
+      provide: DIRECTOR_DOCUMENT_STORAGE,
+      useExisting: DirectorDocumentStorage,
+    },
     JwtAuthGuard,
     RolesGuard,
     {
